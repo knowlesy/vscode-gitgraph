@@ -18,6 +18,7 @@ async function mustBeFree(git: Git, name: string): Promise<void> {
 }
 
 async function mustExist(git: Git, name: string): Promise<string> {
+  if (name.startsWith('-')) { throw new Refused(`${name} could be read as an option, so it can't be used from here.`); }
   const hash = await hashOf(git, local(name));
   if (!hash) { throw new Refused(`There is no branch called ${name} any more.`); }
   return hash;
@@ -117,7 +118,7 @@ export async function merge(git: Git, ref: string, label: string, alwaysCommit: 
   if (await isAncestor(git, hash, status.head)) { throw new Refused(`${where(status)} already has everything in ${label}.`); }
   return {
     run: () => attempt(git, ['merge', '--message', mergeMessage(ref, status.branch), alwaysCommit ? '--no-ff' : '--ff', ref],
-      { message: `Merged ${label} into ${where(status)}.`, undo: `git reset --hard ${status.head}` }, `Merging ${label} into ${where(status)}`),
+      { message: `Merged ${label} into ${where(status)}.`, undo: `git reset --keep ${status.head}` }, `Merging ${label} into ${where(status)}`),
   };
 }
 
@@ -149,12 +150,12 @@ export async function rebase(git: Git, ref: string, label: string): Promise<Plan
     confirm: {
       question: `Rebase ${branch} onto ${label}?`,
       detail: (moving.length ? `${plural(moving.length, 'commit')} on ${branch} will be replaced by new ones on top of ${label}:\n${listed(moving)}` : `${branch} has no commits of its own, so it moves forward to ${label}.`)
-        + await published(git, status, onto) + `\n\nTo go back afterwards: git reset --hard ${short(head)}`,
+        + await published(git, status, onto) + `\n\nTo go back afterwards: git reset --keep ${short(head)}`,
       keep: "Don't Rebase", go: `Rebase ${branch}`,
     },
     run: async () => {
       await unchanged(git, status);
-      return attempt(git, [...REBASE, onto], { message: `Rebased ${branch} onto ${label}.`, undo: `git reset --hard ${head}` }, `Rebasing ${branch} onto ${label}`);
+      return attempt(git, [...REBASE, onto], { message: `Rebased ${branch} onto ${label}.`, undo: `git reset --keep ${head}` }, `Rebasing ${branch} onto ${label}`);
     },
   };
 }
@@ -174,12 +175,12 @@ export async function dropCommit(git: Git, hash: string): Promise<Plan> {
     confirm: {
       question: `Drop this commit from ${branch}?`,
       detail: `${dropped}\n\nIts changes are removed from ${branch}.${later ? ` The ${plural(later, 'commit')} after it will be replaced by new ones.` : ''}`
-        + await published(git, status, parent) + `\n\nTo go back afterwards: git reset --hard ${short(head)}`,
+        + await published(git, status, parent) + `\n\nTo go back afterwards: git reset --keep ${short(head)}`,
       keep: 'Keep Commit', go: 'Drop Commit',
     },
     run: async () => {
       await unchanged(git, status);
-      return attempt(git, [...REBASE, '--onto', parent, hash], { message: `Dropped ${dropped} from ${branch}.`, undo: `git reset --hard ${head}` }, `Dropping ${short(hash)}`);
+      return attempt(git, [...REBASE, '--onto', parent, hash], { message: `Dropped ${dropped} from ${branch}.`, undo: `git reset --keep ${head}` }, `Dropping ${short(hash)}`);
     },
   };
 }
@@ -213,7 +214,7 @@ export async function resetBranch(git: Git, hash: string, mode: ResetMode): Prom
       await unchanged(git, status);
       const saved = await saveChanges(git);
       await git.change(['reset', '--hard', hash, '--']);
-      return { message: `Moved ${name} to ${short(hash)}.`, undo: `git reset --hard ${head}${saved ? ` && git stash apply ${saved}` : ''}` };
+      return { message: `Moved ${name} to ${short(hash)}.`, undo: `git reset --keep ${head}${saved ? ` && git stash apply ${saved}` : ''}` };
     },
   };
 }

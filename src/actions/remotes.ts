@@ -163,6 +163,6 @@ export async function pullMerge(git: Git, upstream: string): Promise<Plan> {
   const { head, branch } = await readyAndClean(git, 'merge');
   return {
     run: () => attempt(git, ['merge', '--message', mergeMessage(`refs/remotes/${upstream}`, branch), `refs/remotes/${upstream}`],
-      { message: `Merged ${upstream} into ${branch}.`, undo: `git reset --hard ${head}` }, `Merging ${upstream} into ${branch}`),
+      { message: `Merged ${upstream} into ${branch}.`, undo: `git reset --keep ${head}` }, `Merging ${upstream} into ${branch}`),
   };
 }

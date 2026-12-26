@@ -20,6 +20,8 @@
 #side { flex: none; width: min(420px, 45%); border-left: 1px solid var(--edge); }
 
 .row { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 14px; height: 30px; padding: 0 14px 0 var(--lanes); cursor: pointer; white-space: nowrap; }
+.row::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--colour) 11%, transparent), transparent 46%); pointer-events: none; }
+.row > * { position: relative; }
 .row:hover { background: var(--hover); }
 .row.selected { background: var(--vscode-list-inactiveSelectionBackground, var(--hover)); }
 #list:focus .row.selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
@@ -53,6 +55,7 @@ kbd { padding: 0 5px; border: 1px solid var(--edge); border-radius: 3px; font: 0
   #body { flex-direction: column; }
   #side { width: auto; height: 50%; border-left: 0; border-top: 1px solid var(--edge); }
 }
+.vscode-high-contrast .row::before { display: none; }
 .vscode-high-contrast .row.selected { outline: 1px solid var(--vscode-contrastActiveBorder); outline-offset: -1px; }
 .vscode-high-contrast .row:hover { outline: 1px dashed var(--vscode-contrastActiveBorder); outline-offset: -1px; }
 .vscode-high-contrast .row.other { opacity: 0.6; }

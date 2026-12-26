@@ -91,6 +91,18 @@ test('GitHub lookup failures are explained and never contain the token', async (
   await assert.rejects(readPullRequest(async () => assert.fail(), 'made-up', REPO, 1.5), LookupFailed);
 });
 
+test('a lookup that is no longer needed is stopped', { timeout: 5000 }, async () => {
+  const stop = new AbortController();
+  const never: Fetch = (_, { signal }) => new Promise((_resolve, reject) => {
+    if (signal?.aborted) { reject(new Error('aborted')); }
+    signal?.addEventListener('abort', () => reject(new Error('aborted')));
+  });
+  const first = readPullRequest(never, 'made-up', REPO, 1, stop.signal);
+  stop.abort();
+  await assert.rejects(first, LookupFailed);
+  await assert.rejects(readPullRequest(never, 'made-up', REPO, 1, stop.signal), LookupFailed);
+});
+
 test('lines are split as Git does', () => {
   assert.deepEqual(splitLines(''), []);
   assert.deepEqual(splitLines('a\r\nb\n'), ['a', 'b']);

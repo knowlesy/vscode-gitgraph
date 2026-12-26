@@ -46,6 +46,7 @@ class FileWindow {
   private history?: FileHistory;
   private texts = new Map<string, Promise<string[]>>();
   private stop = new AbortController();
+  private reads = 0;
   private timer?: NodeJS.Timeout;
   private shown?: Extract<HistoryMessage, { type: 'compare' }>;
 
@@ -93,8 +94,10 @@ class FileWindow {
 
   /** Sends the list of versions. The page then asks for a comparison. */
   private async send(): Promise<void> {
-    const history = this.history = await readFileHistory(this.git, this.file.path, MAX_COMMITS), lanes = new Lanes();
+    const mine = ++this.reads, history = await readFileHistory(this.git, this.file.path, MAX_COMMITS), lanes = new Lanes();
     const onDisk = await vscode.workspace.fs.stat(this.uri).then(() => true, () => false);
+    if (mine !== this.reads) { return; }
+    this.history = history;
     const now = onDisk ? [{ hash: WORKING_TREE, parents: history.commits.slice(0, 1).map(c => c.hash), author: '', email: '', date: 0, subject: 'Now, with unsaved edits' }] : [];
     const rows = [...now, ...history.commits].map(commit => ({
       ...commit, when: commit.date ? settings.date(commit.date) : '', stamp: commit.date ? stamp(commit.date) : '', kind: commit.hash === WORKING_TREE ? 'changes' : 'commit', ...lanes.place(commit.hash, commit.parents),

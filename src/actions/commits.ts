@@ -32,7 +32,7 @@ export async function cherryPick(git: Git, hash: string, parent?: number): Promi
   const option = parentOption(parents, parent);
   return {
     run: () => attempt(git, ['cherry-pick', ...option, hash],
-      { message: `Cherry-picked ${title} onto ${status.branch ?? short(status.head)}.`, undo: `git reset --hard ${status.head}` }, `Cherry-picking ${short(hash)}`),
+      { message: `Cherry-picked ${title} onto ${status.branch ?? short(status.head)}.`, undo: `git reset --keep ${status.head}` }, `Cherry-picking ${short(hash)}`),
   };
 }
 
@@ -43,7 +43,7 @@ export async function revertCommit(git: Git, hash: string, parent?: number): Pro
   const option = parentOption(parents, parent);
   return {
     run: () => attempt(git, ['revert', '--no-edit', ...option, hash],
-      { message: `Added a commit that undoes ${title}.`, undo: `git reset --hard ${status.head}` }, `Reverting ${short(hash)}`),
+      { message: `Added a commit that undoes ${title}.`, undo: `git reset --keep ${status.head}` }, `Reverting ${short(hash)}`),
   };
 }
 

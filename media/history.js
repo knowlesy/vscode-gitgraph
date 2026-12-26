@@ -2,6 +2,8 @@
 'use strict';
 {
   const ROW = 46;
+  /** Rows are drawn in blocks of this many, so that the browser can skip those out of view. */
+  const BLOCK = 100;
   const LETTERS = 'ABCD';
   const NOW = 'working-tree';
   const app = document.getElementById('history-app');
@@ -115,17 +117,28 @@
       out.push(...problems.flatMap((problem, k) => (problem ? [el('p', { class: 'warning problem', text: `${LETTERS[k]} can't be shown side by side: it ${problem}.` })] : [])));
     } else {
       const folds = new Map(comparison.folds.filter(f => !unfolded.has(f.row)).map(f => [f.row, f])), starts = new Map(comparison.hunks.map((h, i) => [h.row, i]));
+      let block = [];
+      const close = () => {
+        if (!block.length) { return; }
+        const node = el('div', { class: 'block' }, ...block);
+        node.style.setProperty('--rows', block.length);
+        out.push(node);
+        block = [];
+      };
       for (let r = 0; r < comparison.rows.length;) {
         const fold = folds.get(r);
         if (fold) {
+          close();
           out.push(el('button', { type: 'button', class: 'fold', text: `${count(fold.length, 'unchanged line')}. Show them`, on: { click: () => { unfolded.add(fold.row); drawComparison(); } } }));
           r += fold.length;
           continue;
         }
         const row = comparison.rows[r];
-        out.push(el('div', { class: 'line-up', id: starts.has(r) ? `change-${starts.get(r)}` : undefined }, ...picks.map((_, k) => cell(row, k))));
+        block.push(el('div', { class: 'line-up', id: starts.has(r) ? `change-${starts.get(r)}` : undefined }, ...picks.map((_, k) => cell(row, k))));
+        if (block.length === BLOCK) { close(); }
         r++;
       }
+      close();
       if (!comparison.rows.length) { out.push(el('p', { class: 'soft problem', text: 'The file is empty in every version shown.' })); }
     }
     grid.style.setProperty('--columns', columns);
@@ -148,8 +161,7 @@
     save();
   }
   function show(change) {
-    const target = document.getElementById(`change-${change}`);
-    if (target) { grid.scrollTop = target.offsetTop - grid.firstElementChild.offsetHeight - 40; }
+    document.getElementById(`change-${change}`)?.scrollIntoView({ block: 'center' });
   }
 
   items.addEventListener('click', e => {

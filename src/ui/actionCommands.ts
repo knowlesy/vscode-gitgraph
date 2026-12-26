@@ -179,7 +179,10 @@ export function registerActions(repositories: Repositories, current: () => Git |
   };
 
   return Object.entries(actions).map(([id, run]) => vscode.commands.registerCommand(`simpleGitGraph.${id}`, async (argument?: unknown) => {
-    const target = targetOf(argument), git = repositories.byRoot(target.root) ?? current() ?? await repositories.choose();
+    const target = targetOf(argument), named = repositories.byRoot(target.root);
+    // Never fall through to another repository when one was named.
+    if (target.root !== undefined && !named) { void vscode.window.showWarningMessage('That repository is no longer open, so nothing was done.'); return; }
+    const git = named ?? current() ?? await repositories.choose();
     if (!git) { return; }
     try { await run(git, target); } catch (error) {
       void vscode.window.showErrorMessage(`Git couldn't do that: ${error instanceof Error ? error.message : String(error)}`);

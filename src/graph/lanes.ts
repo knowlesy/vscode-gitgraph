@@ -14,13 +14,16 @@ interface Lane {
   from: number[];
 }
 
+/** The pages have this many lane colours. */
+const COLOURS = 8;
+
 export class Lanes {
   private readonly lanes: (Lane | undefined)[] = [];
-  private colours = 0;
+  private lastColour = -1;
 
   /** `first` is kept in the leftmost column, so the checked-out branch runs straight down the side. */
   constructor(first?: string) {
-    if (first) { this.lanes.push({ next: first, colour: this.colours++, from: [] }); }
+    if (first) { this.lanes.push({ next: first, colour: this.newColour(), from: [] }); }
   }
 
   place(hash: string, parents: string[]): Place {
@@ -28,7 +31,7 @@ export class Lanes {
     let lane = lanes.findIndex(l => l?.next === hash);
     if (lane < 0) {
       lane = this.free();
-      lanes[lane] = { next: hash, colour: this.colours++, from: [] };
+      lanes[lane] = { next: hash, colour: this.newColour(), from: [] };
     }
     const { colour } = lanes[lane]!;
 
@@ -44,10 +47,20 @@ export class Lanes {
       if (n === 0) { lanes[lane] = { next: parent, colour, from: [lane] }; return; }
       const joined = lanes.find((l, i) => l?.next === parent && i !== lane);
       if (joined) { joined.from.push(lane); return; }
-      lanes[this.free()] = { next: parent, colour: this.colours++, from: [lane] };
+      lanes[this.free()] = { next: parent, colour: this.newColour(), from: [lane] };
     });
     while (lanes.length && !lanes[lanes.length - 1]) { lanes.pop(); }
     return { lane, colour, lines };
+  }
+
+  /** The next colour in turn that no open lane has, so that lanes side by side can be told apart. */
+  private newColour(): number {
+    const used = new Set(this.lanes.map(lane => lane?.colour));
+    for (let step = 1; step <= COLOURS; step++) {
+      const colour = (this.lastColour + step) % COLOURS;
+      if (!used.has(colour)) { return this.lastColour = colour; }
+    }
+    return this.lastColour = (this.lastColour + 1) % COLOURS;
   }
 
   private free(): number {

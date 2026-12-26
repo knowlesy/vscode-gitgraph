@@ -1,6 +1,6 @@
 // Draws the lines and dots of the graph. Which column everything is in was decided by src/graph/lanes.ts.
 'use strict';
-const LANE = 16;
+const LANE = 18;
 const EDGE = 16;
 const MAX_LANES = 14;
 
@@ -17,7 +17,7 @@ function drawLanes(target, rowAt, first, last, height) {
     for (const [from, to, colour] of row.lines) {
       const x = laneX(from), y = middle(i - 1), toX = laneX(to), toY = middle(i), bend = height * 0.55;
       const line = x === toX ? `M${x} ${y}V${toY}` : `M${x} ${y}C${x} ${y + bend} ${toX} ${toY - bend} ${toX} ${toY}`;
-      const key = `c${colour % 8}${rowAt(i - 1)?.kind === 'changes' && from === rowAt(i - 1).lane ? ' dashed' : ''}`;
+      const key = `c${colour}${rowAt(i - 1)?.kind === 'changes' && from === rowAt(i - 1).lane ? ' dashed' : ''}`;
       paths.set(key, (paths.get(key) ?? '') + line);
     }
     dots.push(dot(row, laneX(row.lane), middle(i)));
@@ -27,10 +27,10 @@ function drawLanes(target, rowAt, first, last, height) {
 
 /** Each kind of row has its own shape, so that colour is never the only difference. */
 function dot(row, x, y) {
-  const colour = `c${row.colour % 8}`;
+  const colour = `c${row.colour}`;
   if (row.kind === 'changes') { return svg('circle', { cx: x, cy: y, r: 5, class: `dot open dashed ${colour}` }); }
   if (row.kind === 'stash') { return svg('rect', { x: x - 4, y: y - 4, width: 8, height: 8, transform: `rotate(45 ${x} ${y})`, class: `dot ${colour}` }); }
   if (row.head) { return svg('g', { class: colour }, svg('circle', { cx: x, cy: y, r: 7, class: 'dot open' }), svg('circle', { cx: x, cy: y, r: 3.5, class: 'dot' })); }
-  if (row.parents.length > 1) { return svg('circle', { cx: x, cy: y, r: 4, class: `dot open ${colour}` }); }
-  return svg('circle', { cx: x, cy: y, r: 4.5, class: `dot ${colour}` });
+  if (row.parents.length > 1) { return svg('circle', { cx: x, cy: y, r: 4.5, class: `dot open ${colour}` }); }
+  return svg('circle', { cx: x, cy: y, r: 5, class: `dot ${colour}` });
 }

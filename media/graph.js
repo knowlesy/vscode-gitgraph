@@ -29,7 +29,7 @@
   const empty = el('p', { id: 'empty', class: 'soft', text: 'Reading the repository…' });
   const side = el('aside', { id: 'side', class: 'details', 'aria-label': 'Details', hidden: true });
   const foot = el('span', { role: 'status' });
-  const details = createDetails(side, { close: closeDetails, goTo: hash => host.postMessage({ type: 'reveal', hash }), context: refContext });
+  const details = createDetails(side, { close: closeDetails, goTo: hash => host.postMessage({ type: 'reveal', hash }), context: refContext, command });
   canvas.append(lines);
   app.append(
     el('header', { id: 'head' }, repository, branches, el('span', { class: 'group search' }, search, result, steps), place,
@@ -46,7 +46,7 @@
     return { webviewSection: ref.kind, root: root(), name: ref.name, kind: ref.kind, hash: state.selected, current: Boolean(known.current), replaceable: Boolean(known.replaceable) };
   }
   const chip = (label, row) => el('span', {
-    class: `chip ${label.kind} c${row.colour % 8}${label.current ? ' current' : ''}`, title: `${{ branch: 'Branch', remote: 'Remote branch', tag: 'Tag' }[label.kind]} ${label.name}${label.current ? ', checked out' : ''}`,
+    class: `chip ${label.kind} c${row.colour}${label.current ? ' current' : ''}`, title: `${{ branch: 'Branch', remote: 'Remote branch', tag: 'Tag' }[label.kind]} ${label.name}${label.current ? ', checked out' : ''}`,
     context: { webviewSection: label.kind, root: root(), name: label.name, kind: label.kind, hash: row.hash, current: label.current, replaceable: label.replaceable },
   }, icon(label.kind), el('span', { text: label.name }));
 
@@ -62,7 +62,7 @@
     const words = [row.subject, row.kind === 'stash' ? 'stash' : row.parents.length > 1 && 'merge', row.head && 'checked out', ...row.labels.map(l => `${l.kind} ${l.name}`),
       row.author && `by ${row.author}`, row.when, row.kind === 'commit' && shortHash(row.hash), marked && 'marked to compare'].filter(Boolean).join(', ');
     const node = el('div', {
-      class: `row ${row.kind}${selected ? ' selected' : ''}${marked ? ' marked' : ''}${row.head ? ' head' : ''}${found && !found.has(i) ? ' other' : ''}`,
+      class: `row c${row.colour} ${row.kind}${selected ? ' selected' : ''}${marked ? ' marked' : ''}${row.head ? ' head' : ''}${found && !found.has(i) ? ' other' : ''}`,
       role: 'option', id: `row-${i}`, 'aria-selected': String(selected), 'aria-setsize': total, 'aria-posinset': i + 1, 'aria-label': words,
       context: { webviewSection: row.kind, root: root(), ...(row.kind !== 'changes' && { hash: row.hash }) },
     },
@@ -112,7 +112,7 @@
     empty.hidden = total > 0;
     list.hidden = total === 0;
     empty.textContent = 'There are no commits yet.';
-    foot.textContent = !total ? '' : info.limit ? `The newest ${count(info.limit, 'commit')}. Older ones are not shown.` : `${count(total, 'row')}${info.done ? '' : ', still reading'}`;
+    foot.textContent = !total ? '' : info.limit ? `The newest ${count(info.limit, 'commit')}. Older ones are not shown.` : `${count(info.commits, 'commit')}${info.done ? '' : ', still reading'}`;
   }
 
   function scrollTo(i) {
@@ -158,6 +158,8 @@
   }
 
   // --- Searching ---
+  const matches = n => `${n.toLocaleString('en')} ${n === 1 ? 'match' : 'matches'}`;
+
   function look() {
     clearTimeout(look.timer);
     state.query = search.value;
@@ -170,7 +172,7 @@
     if (!found?.size) { return; }
     const places = [...found];
     foundAt = foundAt < 0 ? (by > 0 ? 0 : places.length - 1) : (foundAt + by + places.length) % places.length;
-    result.textContent = `${(foundAt + 1).toLocaleString('en')} of ${count(places.length, 'match').replace('matchs', 'matches')}`;
+    result.textContent = `${(foundAt + 1).toLocaleString('en')} of ${matches(places.length)}`;
     goTo(places[foundAt]);
   }
 
@@ -262,7 +264,7 @@
     },
     total(message) {
       if (message.generation !== info?.generation) { return; }
-      Object.assign(info, { done: true, limit: message.limit });
+      Object.assign(info, { done: true, limit: message.limit, commits: message.commits });
       total = message.total;
       const { top } = state;
       resize();
@@ -280,7 +282,7 @@
       found = new Set(message.rows);
       foundAt = -1;
       steps.hidden = !found.size;
-      result.textContent = count(found.size, 'match').replace('matchs', 'matches');
+      result.textContent = matches(found.size);
       draw(true);
     },
     /** The selected commit after the graph was read again. */

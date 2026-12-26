@@ -32,7 +32,8 @@ export class History {
   done = false;
   /** The limit was reached, so older commits are missing. */
   capped = false;
-  private commits = 0;
+  /** How many of the rows are commits. */
+  commits = 0;
   private readonly places = new Map<string, number>();
   private readonly lanes: Lanes;
   private readonly stashes = new Map<string, Stash[]>();

@@ -28,6 +28,8 @@ export class GraphWindow {
   private labels = new Map<string, Label[]>();
   private head?: string;
   private signature = '';
+  /** Counts checks of the repository, and the graphs read because of them. Older ones are dropped. */
+  private checks = 0;
   private generation = 0;
   private timer?: NodeJS.Timeout;
   /** Shown once the page and the history are ready. */
@@ -84,7 +86,10 @@ export class GraphWindow {
   private post(message: object): void { if (this.ready) { void this.panel?.webview.postMessage(message); } }
 
   private fail(error: unknown): void {
-    if (!(error instanceof Cancelled)) { this.post({ type: 'failed', message: error instanceof Error ? error.message : String(error) }); }
+    if (!(error instanceof Cancelled)) {
+      this.signature = ''; // Try again at the next change, even if nothing looks different.
+      this.post({ type: 'failed', message: error instanceof Error ? error.message : String(error) });
+    }
   }
 
   private async receive(message: GraphMessage): Promise<void> {
@@ -140,11 +145,11 @@ export class GraphWindow {
   private async refresh(): Promise<void> {
     const { git } = this;
     if (!git || !this.ready) { return; }
-    const mine = ++this.generation, shows = settings.graphShows();
+    const check = ++this.checks, shows = settings.graphShows();
     const [refs, stashes, status, operation, remotes] = await Promise.all([
       readRefs(git), shows.stashes ? readStashes(git) : [], readStatus(git), readOperation(git), readRemotes(git),
     ]);
-    if (mine !== this.generation) { return; }
+    if (check !== this.checks) { return; }
     const known = new Set(refs.list.map(ref => ref.name)), filter = this.filter().filter(name => known.has(name));
     const shown = refs.list.filter(ref => (ref.kind === 'tag' ? shows.tags : ref.kind === 'remote' ? shows.remoteBranches || filter.includes(ref.name) : true));
     const included = (ref: Ref): boolean => (filter.length ? ref.kind !== 'tag' && filter.includes(ref.name) : true);
@@ -156,6 +161,7 @@ export class GraphWindow {
     const signature = JSON.stringify([git.root, status.head, status.branch, status.ahead, status.behind, changes, operation, stashes, shown, filter, settings.order(), settings.relativeDates()]);
     if (signature === this.signature) { return; }
     this.signature = signature;
+    const mine = ++this.generation;
 
     this.head = status.head;
     this.labels = label(shown, refs, status, remotes);
@@ -166,11 +172,11 @@ export class GraphWindow {
     this.post({
       type: 'reset', generation: mine, root: git.root, repository: path.basename(git.root), several: this.repositories.roots.length > 1,
       filter, status: this.summary(status), hasRemote: remotes.length > 0, operation, conflicts: status.files.filter(f => f.conflict).length,
-      rows: first.map(row => this.dress(row)), total: history.rows.length, done: history.done,
+      rows: first.map(row => this.dress(row)), total: history.rows.length, commits: history.commits, done: history.done,
     });
     await this.revealWanted();
     await history.slice(0, Infinity);
-    if (mine === this.generation) { this.post({ type: 'total', generation: mine, total: history.rows.length, done: true, limit: history.capped ? LIMIT : 0 }); }
+    if (mine === this.generation) { this.post({ type: 'total', generation: mine, total: history.rows.length, commits: history.commits, done: true, limit: history.capped ? LIMIT : 0 }); }
   }
 
   private summary({ branch, head, upstream, ahead, behind }: Status): object {

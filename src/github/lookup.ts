@@ -29,16 +29,22 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : ''
 const number = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
 async function get(fetch: Fetch, token: string, path: string, signal?: AbortSignal): Promise<unknown> {
-  const limit = AbortSignal.timeout(LIMIT_MS);
-  let response: Response;
+  const stop = new AbortController(), cancel = (): void => stop.abort();
+  let late = false, response: Response;
+  const timer = setTimeout(() => { late = true; cancel(); }, LIMIT_MS);
+  if (signal?.aborted) { cancel(); }
+  signal?.addEventListener('abort', cancel, { once: true });
   try {
     response = await fetch(`https://api.github.com/${path}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'simple-git-graph' },
       redirect: 'error', // Never take the token anywhere else.
-      signal: signal ? AbortSignal.any([signal, limit]) : limit,
+      signal: stop.signal,
     });
   } catch {
-    throw new LookupFailed(limit.aborted ? "GitHub didn't answer in time." : "GitHub couldn't be reached.");
+    throw new LookupFailed(late ? "GitHub didn't answer in time." : "GitHub couldn't be reached.");
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
   }
   if (response.status === 401) { throw new LookupFailed('GitHub no longer accepts this sign-in. Sign in again from the Accounts menu.'); }
   if (response.status === 404) { throw new LookupFailed("GitHub has no such pull request, or your account can't see it."); }

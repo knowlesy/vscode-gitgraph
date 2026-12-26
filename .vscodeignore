@@ -1,0 +1,16 @@
+.claude/**
+.github/**
+.vscode/**
+docs/**
+examples/**
+images/*.svg
+images/screenshots/**
+node_modules/**
+out/test/**
+src/**
+**/*.map
+**/*.ts
+.editorconfig
+.gitignore
+tsconfig.json
+*.vsix

@@ -652,10 +652,11 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "test": "npm run compile && node --test out/test/*.test.js",
-    "package": "npm run clean && npm run compile && vsce package"
+    "package": "npm run clean && npm run compile && vsce package",
+    "example": "node examples/make-demo.mjs"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
+    "@types/node": "^18.0.0",
     "@types/vscode": "1.85.0",
     "@vscode/vsce": "^4.1.1",
     "typescript": "^5.4.0"

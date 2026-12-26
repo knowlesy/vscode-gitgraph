@@ -39,6 +39,18 @@ test('a merge into a column that already exists joins it, and freed columns are 
   assert.equal(rows[4].lane, 1);
 });
 
+test('lanes open at the same time have different colours, until there are more than eight', () => {
+  const busy = new Lanes('main');
+  for (let i = 0; i < 50; i++) {
+    const { colour } = busy.place(`branch ${i}`, ['main']);
+    assert.notEqual(colour, 0);
+    busy.place('main', [`main ${i}`]);
+    busy.place(`main ${i}`, ['main']);
+  }
+  const wide = new Lanes();
+  assert.deepEqual(Array.from({ length: 10 }, (_, i) => wide.place(`tip ${i}`, ['base']).colour), [0, 1, 2, 3, 4, 5, 6, 7, 0, 1]);
+});
+
 test('an octopus merge and a missing parent do not break anything', () => {
   const rows = layout([['o', 'a', 'b', 'c'], ['a'], ['b'], ['c', 'never seen'], ['d']]);
   assert.equal(rows[1].lines.length, 3);

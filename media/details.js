@@ -3,7 +3,7 @@
 const STATUS = { A: 'Added', M: 'Modified', D: 'Deleted', R: 'Renamed', C: 'Copied', T: 'Type changed', U: 'In conflict' };
 const PULL_STATE = { open: 'Open', draft: 'Draft', merged: 'Merged', closed: 'Closed' };
 
-/** `actions` can have `close`, `goTo(hash)` and `context(ref)`, which gives a ref a menu. */
+/** `actions` can have `close`, `goTo(hash)`, `context(ref)`, which gives a ref a menu, and `command(name)`, which runs an action. */
 function createDetails(target, actions = {}) {
   const link = name => () => host.postMessage({ type: 'link', link: name });
   const file = (action, path) => () => host.postMessage({ type: 'file', action, path });
@@ -64,6 +64,8 @@ function createDetails(target, actions = {}) {
       body && el('p', { class: 'message', text: body }),
       commit && el('div', { class: 'buttons' },
         button('copy', 'Copy Message', link('message')), view.gitHub && button('open', 'Open on GitHub', link('commit'))),
+      view.kind === 'changes' && actions.command && el('div', { class: 'buttons' },
+        button('stash', 'Stash...', actions.command('stash')), button(null, 'Discard...', actions.command('discardChanges')), button(null, 'Delete Untracked...', actions.command('cleanFiles'))),
       pullBox,
       el('h3', {}, el('span', { text: count(files.length + view.moreFiles, 'changed file') }), el('span', { class: 'counts' },
         el('span', { class: 'plus', text: `+${sum('added').toLocaleString('en')}` }), el('span', { class: 'minus', text: `−${sum('removed').toLocaleString('en')}` }))),

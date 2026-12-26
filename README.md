@@ -58,6 +58,7 @@ Right-click something in the graph, or type **Simple Git Graph** in the Command 
 - Deleting, discarding, dropping, rebasing and force pushing ask first. The safe choice is always the default.
 - Afterwards, **Copy Undo Command** gives you a command that puts things back, where that is possible. Deleting untracked files can't be undone.
 - If a merge, rebase, cherry-pick or revert stops on a conflict, you can continue, skip or abort it from the message or the graph.
+- Push goes to the branch that yours follows, and asks first if that has another name. It doesn't use Git's `remote.pushDefault` or `pushRemote` settings.
 - Force push is refused for the default branch, and if someone has pushed since you last fetched.
 
 ## Settings

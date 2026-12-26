@@ -76,12 +76,25 @@ const rejected = (error: unknown, branch: string, remote: string): unknown =>
       : `${remote} has commits on ${branch} that you don't have, so nothing was pushed. Pull first.`)
     : error;
 
+async function otherName(git: Git, branch: string, target: { remote: string; branch: string; name: string }): Promise<Plan['confirm']> {
+  const known = await hashOf(git, `refs/remotes/${target.name}`);
+  const added = known ? await commitLines(git, `refs/heads/${branch}`, '--not', known) : [];
+  return {
+    question: `Push ${branch} to ${target.branch} on ${target.remote}?`,
+    detail: `${branch} follows ${target.name}, which has another name. ${added.length ? `${plural(added.length, 'commit')} will be added to ${target.branch}:\n${listed(added)}` : 'Nothing new would be added.'}`
+      + `\n\nTo give it a remote branch of its own instead, run: git push -u ${word(target.remote)} ${word(branch)}`,
+    keep: "Don't Push", go: `Push to ${target.branch}`,
+  };
+}
+
 /** `remote` is only used when the branch doesn't follow a remote branch yet. */
 export async function push(git: Git, branch: string, remote?: string, { signal }: Options = {}): Promise<Plan> {
   if (!await hashOf(git, `refs/heads/${branch}`)) { throw new Refused(`There is no branch called ${branch} any more.`); }
   const upstream = await upstreamOf(git, branch), target = upstream ?? (remote ? { remote, branch, name: `${remote}/${branch}` } : undefined);
   if (!target) { throw new Refused('This repository has no remotes to push to.'); }
   return {
+    // `git checkout -b feature origin/main` makes origin/main the upstream, so a push would go straight to main.
+    ...(target.branch !== branch && { confirm: await otherName(git, branch, target) }),
     run: async () => {
       try {
         await git.change(['push', ...(upstream ? [] : ['--set-upstream']), target.remote, `refs/heads/${branch}:refs/heads/${target.branch}`], { signal });

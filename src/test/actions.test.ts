@@ -419,6 +419,20 @@ test('push: first time, again, refused when behind, and with no remote', async (
   assert.equal(repo.run('ls-remote', 'origin', 'refs/heads/side').split('\t')[0], repo.hash('refs/heads/side'));
 });
 
+test('push asks before a branch goes to a remote branch of another name', async () => {
+  const { repo, two } = forked();
+  repo.addRemote();
+  repo.run('checkout', '-q', '-b', 'feature', 'origin/main'); // Git makes origin/main its upstream.
+  const mine = repo.commit('mine', 'mine.txt');
+  const plan = await remotes.push(repo.git, 'feature');
+  assert.match(plan.confirm!.question, /^Push feature to main on origin\?$/);
+  assert.match(plan.confirm!.detail, /1 commit will be added to main:\n• \w{8} mine[^]*git push -u origin feature/);
+  assert.equal(repo.run('ls-remote', 'origin', 'refs/heads/main').split('\t')[0], two);
+  await plan.run();
+  assert.equal(repo.run('ls-remote', 'origin', 'refs/heads/main').split('\t')[0], mine);
+  assert.equal((await remotes.push(repo.git, 'main')).confirm, undefined);
+});
+
 test('pull: up to date, forward, and both sides changed', async () => {
   const repo = new TestRepo();
   repo.commit('one');

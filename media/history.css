@@ -1,0 +1,47 @@
+/* A to D each have a colour, which only says which version a column is. */
+.l0 { --file: var(--c3); } .l1 { --file: var(--c0); } .l2 { --file: var(--c1); } .l3 { --file: var(--c2); }
+#history-app { display: flex; flex-direction: column; height: 100%; }
+#head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--raised); }
+h1 { min-width: 0; margin: 0 auto 0 0; overflow: hidden; text-overflow: ellipsis; font: 600 1em var(--mono); }
+.group { display: inline-flex; align-items: center; gap: 6px; }
+#body { flex: 1; display: flex; min-height: 0; }
+#versions { position: relative; flex: none; width: 300px; overflow: auto; border-right: 1px solid var(--edge); background: var(--raised); }
+.lines { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; }
+.version { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 10px 0 var(--lanes); cursor: pointer; }
+.version:hover { background: var(--hover); }
+.version.picked { background: var(--vscode-list-inactiveSelectionBackground, var(--hover)); }
+#versions:focus-visible { outline: none; }
+#versions:focus-visible .version.active { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.words { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.words > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.words .soft { font-size: 0.92em; }
+.tick { flex: none; padding: 0; border: 0; background: none; }
+.badge { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 2px solid var(--file); border-radius: 5px; color: var(--file); font-weight: 700; }
+.badge.fill { background: var(--file); color: var(--on-colour); }
+.badge.empty { border: 1px dashed var(--edge); color: var(--soft); font-weight: 400; }
+
+#grid { position: relative; flex: 1; min-width: 0; overflow: auto; }
+#grid:focus-visible { outline-offset: -2px; }
+.line-up { display: grid; grid-template-columns: var(--columns); font: var(--vscode-editor-font-weight, normal) var(--vscode-editor-font-size, 13px) / 1.4 var(--mono); content-visibility: auto; contain-intrinsic-height: auto 1.6em; }
+.headings { position: sticky; top: 0; z-index: 2; content-visibility: visible; font: var(--vscode-font-size) / 1.4 var(--vscode-font-family); }
+.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; min-height: 50px; padding: 6px 10px; border-right: 1px solid var(--edge); border-bottom: 1px solid var(--edge); background: var(--raised); }
+.heading .words { min-width: 80px; }
+.heading.base { background: color-mix(in srgb, var(--file) 18%, var(--raised)); }
+.cell { display: flex; min-width: 0; min-height: 1.6em; padding: 1px 10px 1px 0; border-right: 1px solid var(--edge); color: var(--vscode-editor-foreground); }
+.line { flex: none; width: 5ch; padding-right: 1ch; text-align: right; color: var(--vscode-editorLineNumber-foreground); user-select: none; }
+.sign { flex: none; width: 2ch; color: var(--file); font-weight: 700; user-select: none; }
+.text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.changed, .added { box-shadow: inset 3px 0 0 var(--file); }
+.added { background: color-mix(in srgb, var(--file) 18%, transparent); }
+mark { border-radius: 2px; background: color-mix(in srgb, var(--file) 32%, transparent); color: inherit; }
+.missing { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--vscode-editor-foreground) 11%, transparent) 0 5px, transparent 5px 10px); }
+.fold { display: block; width: 100%; padding: 4px 12px; border: 0; border-block: 1px solid var(--edge); background: var(--raised); color: var(--soft); text-align: left; }
+.fold:hover { color: var(--vscode-foreground); }
+.problem { padding: 24px; }
+
+footer { flex: none; display: flex; flex-wrap: wrap; gap: 2px 6px; padding: 4px 12px; border-top: 1px solid var(--edge); background: var(--raised); color: var(--soft); font-size: 0.92em; }
+footer span { margin-right: 8px; }
+kbd { padding: 0 5px; border: 1px solid var(--edge); border-radius: 3px; font: 0.95em var(--mono); }
+@media (max-width: 760px) { #versions { width: 200px; } }
+.vscode-high-contrast mark { outline: 1px solid var(--file); }
+.vscode-high-contrast .version.picked { outline: 1px solid var(--vscode-contrastActiveBorder); outline-offset: -1px; }

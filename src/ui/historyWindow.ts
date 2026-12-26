@@ -1,0 +1,166 @@
+// The history of one file: its versions as a graph, and up to four of them side by side.
+
+import * as path from 'node:path';
+import * as vscode from 'vscode';
+import { compare, Pairs, splitLines } from '../compare/align';
+import { fileAt, WORKING_TREE } from '../git/details';
+import { FileHistory, pathAt, readFileHistory } from '../git/fileHistory';
+import { matchLines } from '../git/lineDiff';
+import { Cancelled, Git } from '../git/run';
+import { Lanes } from '../graph/lanes';
+import { stamp } from '../text';
+import { HistoryMessage, parseHistoryMessage } from './messages';
+import { FileInRepository, Repositories } from './repositories';
+import { openDiff, revisionUri, Side } from './revisions';
+import { onSettingsChange, settings } from './settings';
+import { openPage } from './webview';
+
+const MAX_COMMITS = 1000;
+const MAX_LINES = 20_000;
+const MAX_BYTES = 5 * 1024 * 1024;
+const REFRESH_MS = 400;
+
+/** A version that can't be shown side by side. The message completes "This version ...". */
+class Unreadable extends Error {}
+
+export class HistoryWindow {
+  private readonly open = new Map<string, FileWindow>();
+
+  constructor(private readonly extension: vscode.Uri, private readonly repositories: Repositories) {}
+
+  show(uri: vscode.Uri | undefined): void {
+    const target = uri ?? vscode.window.activeTextEditor?.document.uri, file = target && this.repositories.forFile(target);
+    if (!target || !file) { void vscode.window.showInformationMessage('Open a file that is in a Git repository first.'); return; }
+    const key = target.toString(), existing = this.open.get(key);
+    if (existing) { existing.reveal(); return; }
+    this.open.set(key, new FileWindow(this.extension, this.repositories, target, file, () => this.open.delete(key)));
+  }
+
+  dispose(): void { [...this.open.values()].forEach(window => window.dispose()); }
+}
+
+class FileWindow {
+  private readonly panel: vscode.WebviewPanel;
+  private readonly subscriptions: vscode.Disposable[];
+  private readonly git: Git;
+  private history?: FileHistory;
+  private texts = new Map<string, Promise<string[]>>();
+  private stop = new AbortController();
+  private timer?: NodeJS.Timeout;
+  private shown?: Extract<HistoryMessage, { type: 'compare' }>;
+
+  constructor(extension: vscode.Uri, repositories: Repositories, private readonly uri: vscode.Uri, private readonly file: FileInRepository, onClose: () => void) {
+    this.git = file.git;
+    this.panel = openPage(extension, 'simpleGitGraph.history', {
+      id: 'history-app', title: `History: ${path.posix.basename(file.path)}`, scripts: ['common.js', 'lanes.js', 'history.js'], styles: ['common.css', 'history.css'],
+    }, vscode.ViewColumn.Active);
+    this.panel.webview.onDidReceiveMessage((value: unknown) => {
+      const message = parseHistoryMessage(value);
+      if (message) { this.receive(message).catch(error => this.fail(error)); }
+    });
+    this.subscriptions = [
+      repositories.onDidChange(root => { if (root === this.git.root) { this.soon(() => this.send()); } }),
+      vscode.workspace.onDidChangeTextDocument(e => { if (e.document.uri.toString() === uri.toString()) { this.soon(() => this.edited()); } }),
+      onSettingsChange(() => this.soon(() => this.send())),
+    ];
+    this.panel.onDidDispose(() => {
+      this.stop.abort();
+      clearTimeout(this.timer);
+      this.subscriptions.forEach(d => d.dispose());
+      onClose();
+    });
+  }
+
+  reveal(): void { this.panel.reveal(); }
+  dispose(): void { this.panel.dispose(); }
+
+  private soon(run: () => Promise<void>): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => run().catch(error => this.fail(error)), REFRESH_MS);
+  }
+
+  private fail(error: unknown): void {
+    if (!(error instanceof Cancelled)) { void this.panel.webview.postMessage({ type: 'failed', message: error instanceof Error ? error.message : String(error) }); }
+  }
+
+  private async receive(message: HistoryMessage): Promise<void> {
+    if (message.type === 'ready') { return this.send(); }
+    if (message.type === 'compare') { this.shown = message; return this.compare(); }
+    if (message.type === 'diff') { return openDiff(this.git.root, await this.side(message.from), await this.side(message.to), { preview: true }); }
+    const { version, path: file } = await this.side(message.version);
+    await vscode.commands.executeCommand('vscode.open', revisionUri(this.git.root, version, file));
+  }
+
+  /** Sends the list of versions. The page then asks for a comparison. */
+  private async send(): Promise<void> {
+    const history = this.history = await readFileHistory(this.git, this.file.path, MAX_COMMITS), lanes = new Lanes();
+    const onDisk = await vscode.workspace.fs.stat(this.uri).then(() => true, () => false);
+    const now = onDisk ? [{ hash: WORKING_TREE, parents: history.commits.slice(0, 1).map(c => c.hash), author: '', email: '', date: 0, subject: 'Now, with unsaved edits' }] : [];
+    const rows = [...now, ...history.commits].map(commit => ({
+      ...commit, when: commit.date ? settings.date(commit.date) : '', stamp: commit.date ? stamp(commit.date) : '', kind: commit.hash === WORKING_TREE ? 'changes' : 'commit', ...lanes.place(commit.hash, commit.parents),
+    }));
+    void this.panel.webview.postMessage({
+      type: 'versions', name: this.file.path, rows, limit: history.capped ? MAX_COMMITS : 0,
+    });
+  }
+
+  private async edited(): Promise<void> {
+    this.texts.delete(WORKING_TREE);
+    if (this.shown?.versions.includes(WORKING_TREE)) { await this.compare(); }
+  }
+
+  /** A version and the file's path in it. The version is undefined if the file isn't there. */
+  private async side(version: string): Promise<Side> {
+    if (version === WORKING_TREE) { return { version, path: this.file.path }; }
+    const commit = this.history?.commits.find(c => c.hash === version);
+    const file = commit && this.history && await pathAt(this.git, this.history, commit);
+    return { version: file === undefined ? undefined : version, path: file ?? this.file.path };
+  }
+
+  private lines(version: string): Promise<string[]> {
+    let lines = this.texts.get(version);
+    if (!lines) {
+      lines = this.read(version);
+      this.texts.set(version, lines);
+      lines.catch(() => this.texts.delete(version));
+      if (this.texts.size > 12) { this.texts.delete(this.texts.keys().next().value!); }
+    }
+    return lines;
+  }
+
+  private async read(version: string): Promise<string[]> {
+    const { version: found, path: file } = await this.side(version);
+    let text: string;
+    if (found === WORKING_TREE) {
+      const open = vscode.workspace.textDocuments.find(document => document.uri.toString() === this.uri.toString());
+      text = open ? open.getText() : decode(await vscode.workspace.fs.readFile(this.uri));
+    } else {
+      text = found === undefined ? '' : decode(await fileAt(this.git, found, file));
+    }
+    const lines = splitLines(text);
+    if (lines.length > MAX_LINES) { throw new Unreadable(`has more than ${MAX_LINES.toLocaleString('en')} lines`); }
+    return lines;
+  }
+
+  private async compare(): Promise<void> {
+    if (!this.shown) { return; }
+    this.stop.abort();
+    const { signal } = this.stop = new AbortController(), { versions, base } = this.shown;
+    // Always read afresh, because the file may have changed on disk without a change event.
+    this.texts.delete(WORKING_TREE);
+    const files = await Promise.all(versions.map(version => this.lines(version).catch((error: Error) => error)));
+    const problems = files.map(file => (file instanceof Error ? (file instanceof Unreadable ? file.message : `couldn't be read: ${file.message}`) : null));
+    if (signal.aborted) { return; }
+    if (problems.some(Boolean)) { void this.panel.webview.postMessage({ type: 'comparison', versions, base, problems }); return; }
+    const texts = files as string[][], at = versions.indexOf(base);
+    const pairs = await Promise.all(texts.map((lines, i): Promise<Pairs> | Pairs => (i === at ? [] : matchLines(this.git, texts[at], lines, signal))));
+    if (signal.aborted) { return; }
+    void this.panel.webview.postMessage({ type: 'comparison', versions, base, comparison: compare(texts, at, pairs) });
+  }
+}
+
+function decode(bytes: Uint8Array): string {
+  if (bytes.byteLength > MAX_BYTES) { throw new Unreadable(`is larger than ${MAX_BYTES / 1024 / 1024} MB`); }
+  if (bytes.subarray(0, 8000).includes(0)) { throw new Unreadable("isn't text"); }
+  return new TextDecoder('utf-8').decode(bytes);
+}

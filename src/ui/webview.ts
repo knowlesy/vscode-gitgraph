@@ -10,6 +10,7 @@ export function openPage(
 ): vscode.WebviewPanel {
   const media = vscode.Uri.joinPath(extension, 'media');
   const panel = vscode.window.createWebviewPanel(viewType, page.title, column, { enableScripts: true, localResourceRoots: [media] });
+  panel.iconPath = vscode.Uri.joinPath(extension, 'images', 'icon.png');
   const { webview } = panel, nonce = randomBytes(16).toString('base64');
   const file = (name: string): vscode.Uri => webview.asWebviewUri(vscode.Uri.joinPath(media, name));
   webview.html = `<!DOCTYPE html>

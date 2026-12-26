@@ -141,7 +141,7 @@ test('a merge conflict is explained, blocks other actions, and can be aborted or
   const { repo, ours, theirs } = conflicting();
   const stopped = await act(branches.merge(repo.git, 'refs/heads/side', 'side', false));
   assert.equal(stopped.stopped, 'merge');
-  assert.match(stopped.message, /1 file has conflicts.\n• file\.txt/);
+  assert.match(stopped.message, /1 file has conflicts: file\.txt\. Fix/);
   await refuses(branches.checkoutBranch(repo.git, 'side'), /merge is still in progress/);
   await refuses(changes.discardChanges(repo.git), /merge is still in progress/);
   await refuses(continueOperation(repo.git), /Fix these files/);
@@ -326,7 +326,7 @@ test('a stash that conflicts is kept', async () => {
   repo.commit('changed since');
   const [{ hash }] = await readStashes(repo.git);
   const done = await act(changes.applyStash(repo.git, hash, true));
-  assert.match(done.message, /conflicts to fix by hand. The stash was kept/);
+  assert.match(done.message, /conflicts to fix by hand: file\.txt\. The stash was kept/);
   assert.equal((await readStashes(repo.git)).length, 1);
   undo(repo, done);
   assert.equal(read(repo), 'changed since\n');

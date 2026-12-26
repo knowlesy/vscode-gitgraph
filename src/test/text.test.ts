@@ -4,7 +4,7 @@ import { compare, differingRange, Pairs, splitLines } from '../compare/align';
 import { matchLines } from '../git/lineDiff';
 import { Fetch, findPullRequest, LookupFailed, readPullRequest } from '../github/lookup';
 import { commitUrl, findGitHubRepo, gitHubRepo, pullRequestNumber, pullRequestUrl } from '../github/pullRequest';
-import { age, clip, listed, plural, stamp } from '../text';
+import { age, clip, inline, listed, plural, stamp } from '../text';
 import { TestRepo } from './repo';
 
 test('ages and short text', () => {
@@ -16,6 +16,8 @@ test('ages and short text', () => {
   assert.equal(clip('👍👍👍', 2), '👍…');
   assert.equal(plural(1, 'file'), '1 file');
   assert.equal(listed(['a', 'b', 'c'], 2), '• a\n• b\nand 1 more');
+  assert.equal(inline(['a', 'b', 'c'], 2), 'a, b and 1 more');
+  assert.equal(inline(['a']), 'a');
 });
 
 test('pull request numbers in commit messages', () => {
@@ -31,7 +33,7 @@ test('only github.com addresses count as GitHub', () => {
   for (const good of ['https://github.com/octo/hello.world', 'https://github.com/octo/hello.world.git', 'https://user:token@github.com/octo/hello.world/', 'git@github.com:octo/hello.world.git', 'ssh://git@github.com/octo/hello.world', 'ssh://git@github.com:22/octo/hello.world.git']) {
     assert.deepEqual(gitHubRepo(good), repo, good);
   }
-  for (const bad of ['', 'https://github.com.evil.example/octo/x', 'https://evil.example/github.com/octo/x', 'https://notgithub.com/octo/x', 'https://github.com/octo', 'https://github.com/octo/..', 'https://github.com/octo/x/../../y', 'https://evil.example/@github.com/octo/x', '/home/me/github.com/octo/x']) {
+  for (const bad of ['', 'https://github.com.evil.example/octo/x', 'https://evil.example/github.com/octo/x', 'https://notgithub.com/octo/x', 'https://githubxcom/octo/x', 'https://github.com/octo', 'https://github.com/octo/..', 'https://github.com/octo/x/../../y', 'https://evil.example/@github.com/octo/x', '/home/me/github.com/octo/x']) {
     assert.equal(gitHubRepo(bad), undefined, bad);
   }
   assert.equal(pullRequestUrl(repo, 3), 'https://github.com/octo/hello.world/pull/3');

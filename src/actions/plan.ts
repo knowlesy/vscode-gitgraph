@@ -3,7 +3,7 @@
 import { short } from '../git/names';
 import { Git, GitError } from '../git/run';
 import { Operation, readOperation, readStatus, Status } from '../git/status';
-import { listed, plural } from '../text';
+import { inline, plural } from '../text';
 
 /** The action wasn't started. The message says why, and what to do about it. */
 export class Refused extends Error {}
@@ -86,7 +86,7 @@ export async function attempt(git: Git, args: string[], done: Done, what: string
     const status = await readStatus(git), conflicts = status.files.filter(f => f.conflict).map(f => f.path);
     if (conflicts.length) {
       return {
-        message: `${what} stopped: ${plural(conflicts.length, 'file')} ${conflicts.length === 1 ? 'has' : 'have'} conflicts.\n${listed(conflicts, 5)}\n`
+        message: `${what} stopped: ${plural(conflicts.length, 'file')} ${conflicts.length === 1 ? 'has' : 'have'} conflicts: ${inline(conflicts)}. `
           + 'Fix and stage them, then continue. Or abort to go back to how things were.',
         stopped: operation,
       };
@@ -107,7 +107,7 @@ async function current(git: Git): Promise<Operation> {
 export async function continueOperation(git: Git): Promise<Plan> {
   const operation = await current(git);
   const conflicts = (await readStatus(git)).files.filter(f => f.conflict).map(f => f.path);
-  if (conflicts.length) { throw new Refused(`Fix these files and stage them first:\n${listed(conflicts)}`); }
+  if (conflicts.length) { throw new Refused(`Fix these files and stage them first: ${inline(conflicts)}`); }
   return { run: () => attempt(git, [operation, '--continue'], { message: `The ${names[operation]} is finished.` }, `The ${names[operation]}`) };
 }
 

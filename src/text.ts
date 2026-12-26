@@ -24,6 +24,10 @@ export const clip = (text: string, length: number): string => {
   return letters.length > length ? `${letters.slice(0, length - 1).join('')}…` : text;
 };
 
+/** As `listed`, but in one line, for messages that can't show more. */
+export const inline = (items: string[], most = 5): string =>
+  `${items.slice(0, most).join(', ')}${items.length > most ? ` and ${items.length - most} more` : ''}`;
+
 /** Up to `most` items, then how many more there are. */
 export const listed = (items: string[], most = 10): string =>
   items.slice(0, most).map(item => `• ${item}`).concat(items.length > most ? [`and ${items.length - most} more`] : []).join('\n');

@@ -24,9 +24,20 @@ test('names that Git could misread are refused', () => {
   for (const bad of ['', '/etc/passwd', '../x', 'a/../../x', 'a\\..\\x', 'C:/x', 'a\0b', 3]) { assert.ok(!isRepoPath(bad), String(bad)); }
 });
 
+test('a GIT_DIR left in the environment does not point Git at another repository', async () => {
+  const mine = new TestRepo(), other = new TestRepo(), hash = mine.commit('Mine');
+  other.commit('Other');
+  process.env.GIT_DIR = `${other.root}/.git`;
+  try { assert.equal((await mine.git.read(['rev-parse', 'HEAD'])).trim(), hash); } finally { delete process.env.GIT_DIR; }
+});
+
 test('errors are short, plain and hide sign-in details in addresses', () => {
   assert.equal(explain("hint: do this\nfatal: can't reach https://user:secret@example.com/x.git\n"), "can't reach https://example.com/x.git");
   assert.equal(explain('', 'CONFLICT (content): x'), 'CONFLICT (content): x');
+  // A remote chooses this text, so no line may take long.
+  const started = Date.now();
+  for (const long of ['a'.repeat(100_000), 'a://'.repeat(50_000), '@'.repeat(200_000), `https://${'x'.repeat(200_000)}`]) { explain(long); }
+  assert.ok(Date.now() - started < 500, `${Date.now() - started} ms`);
   assert.ok(explain(''));
 });
 

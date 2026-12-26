@@ -115,4 +115,4 @@ export function explain(stderr: string, stdout = ''): string {
 }
 
 /** Remote addresses can hold a user name and token. */
-const withoutLogin = (text: string): string => text.replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi, '$1');
+const withoutLogin = (text: string): string => text.replace(/([a-z][a-z0-9+.-]{0,20}:\/\/)[^\s/@]*@/gi, '$1');

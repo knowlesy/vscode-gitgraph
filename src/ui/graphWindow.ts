@@ -67,7 +67,6 @@ export class GraphWindow {
     const panel = this.panel = openPage(this.extension, 'simpleGitGraph.graph', {
       id: 'graph-app', title: 'Git Graph', scripts: ['common.js', 'lanes.js', 'details.js', 'graph.js'], styles: ['common.css', 'details.css', 'graph.css'],
     }, vscode.ViewColumn.Active);
-    panel.iconPath = vscode.Uri.joinPath(this.extension, 'images', 'icon.png');
     panel.webview.onDidReceiveMessage((value: unknown) => {
       const message = parseGraphMessage(value);
       if (message) { this.receive(message).catch(error => this.fail(error)); }

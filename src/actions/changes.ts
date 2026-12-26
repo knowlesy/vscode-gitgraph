@@ -5,7 +5,7 @@ import { short } from '../git/names';
 import { readStashes, Stash } from '../git/refs';
 import { Git, GitError } from '../git/run';
 import { readStatus, Status } from '../git/status';
-import { listed, plural } from '../text';
+import { inline, listed, plural } from '../text';
 import { Done, Plan, ready, readyAndClean, Refused, tracked, unchanged } from './plan';
 
 /** Keeps a copy of uncommitted changes that nothing else refers to, so they can be brought back for a while. */
@@ -15,7 +15,7 @@ export const saveChanges = async (git: Git): Promise<string> => (await git.chang
 export async function overwritten(git: Git, status: Status, hash: string): Promise<void> {
   const untracked = status.files.filter(f => f.untracked).map(f => f.path), found: string[] = [];
   for (let i = 0; i < untracked.length; i += 200) { found.push(...await pathsIn(git, hash, untracked.slice(i, i + 200))); }
-  if (found.length) { throw new Refused(`These files aren't in Git yet, and would be overwritten. Move or commit them first:\n${listed(found)}`); }
+  if (found.length) { throw new Refused(`These files aren't in Git yet, and would be overwritten. Move or commit them first: ${inline(found)}`); }
 }
 
 export async function discardChanges(git: Git): Promise<Plan> {
@@ -92,7 +92,7 @@ export async function applyStash(git: Git, hash: string, drop: boolean): Promise
         const conflicts = (await readStatus(git)).files.filter(f => f.conflict).map(f => f.path);
         if (!(error instanceof GitError) || !conflicts.length) { throw error; }
         return {
-          message: `"${message}" was applied, but ${plural(conflicts.length, 'file')} ${conflicts.length === 1 ? 'has' : 'have'} conflicts to fix by hand. The stash was kept.\n${listed(conflicts, 5)}`,
+          message: `"${message}" was applied, but ${plural(conflicts.length, 'file')} ${conflicts.length === 1 ? 'has' : 'have'} conflicts to fix by hand: ${inline(conflicts)}. The stash was kept.`,
           undo: 'git reset --hard HEAD',
         };
       }

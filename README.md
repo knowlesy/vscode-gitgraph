@@ -34,7 +34,7 @@ A ring is a merge, a diamond is a stash, and the ring with a dot is where you ar
 
 ### File history
 
-![Four versions of one file side by side, with the lines that differ from the base marked](images/screenshots/file-history.png)
+![Three versions of one file side by side, with the lines that differ from the base marked](images/screenshots/file-history.png)
 
 Click a version to see what it changed. Add up to four with **+** or **Space**, and press **B** to make one the base that the others are compared with. **Left** and **Right** move all of them to the older or newer version, and **N** and **P** step through the changes. Unsaved edits are the newest version.
 

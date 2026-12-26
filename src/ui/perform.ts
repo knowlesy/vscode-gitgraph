@@ -8,8 +8,9 @@ const COPY_UNDO = 'Copy Undo Command';
 
 async function agreed({ confirm }: Plan): Promise<boolean> {
   if (!confirm) { return true; }
-  // The first button is the one Enter presses, so it is always the safe one.
-  return await vscode.window.showWarningMessage(confirm.question, { modal: true, detail: confirm.detail }, confirm.keep, confirm.go) === confirm.go;
+  // The first button is the one Enter presses, so it is always the safe one. Escape chooses it too.
+  const keep: vscode.MessageItem = { title: confirm.keep, isCloseAffordance: true }, go: vscode.MessageItem = { title: confirm.go };
+  return await vscode.window.showWarningMessage(confirm.question, { modal: true, detail: confirm.detail }, keep, go) === go;
 }
 
 /** `remote` is what to call the wait for a remote. It can be cancelled. */

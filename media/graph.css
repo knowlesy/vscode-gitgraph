@@ -11,7 +11,7 @@
 #banner span:first-child { margin-right: auto; }
 
 #body { flex: 1; display: flex; min-height: 0; }
-#main { position: relative; flex: 1; min-width: 0; }
+#main { position: relative; flex: 1; min-width: 0; container-type: inline-size; }
 #empty { padding: 40px; }
 #list { position: absolute; inset: 0; overflow: auto; }
 #list:focus-visible { outline: none; }
@@ -30,16 +30,16 @@
 .row.waiting::after { content: ""; width: 40%; height: 8px; border-radius: 4px; background: var(--hover); }
 .row.other { opacity: 0.4; }
 .what { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
-.subject { overflow: hidden; text-overflow: ellipsis; }
+.subject { flex: 0 4 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .row.head .subject { font-weight: 600; }
 .row.changes .subject, .row.stash .subject { font-style: italic; }
-.row .chip { flex: 0 1 auto; min-width: 34px; }
+.row .chip { flex: 0 1 auto; min-width: 34px; max-width: 240px; }
 .chip.current { background: var(--colour); border-color: var(--colour); color: var(--on-colour); font-weight: 600; }
 .mark { flex: none; padding: 0 7px; border-radius: 3px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); font-size: 0.88em; line-height: 18px; }
 .who { flex: none; display: flex; align-items: center; gap: 7px; width: 150px; }
 .who .name { overflow: hidden; text-overflow: ellipsis; }
 .when { flex: none; width: 116px; }
-.hash { flex: none; width: 66px; font-size: 0.92em; }
+.hash { flex: none; width: 66px; padding: 0; background: none; font-size: 0.92em; }
 .who .name, .when, .hash { opacity: 0.82; }
 
 footer { flex: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 4px 12px; border-top: 1px solid var(--edge); background: var(--raised); color: var(--soft); font-size: 0.92em; }
@@ -47,10 +47,12 @@ footer { flex: none; display: flex; flex-wrap: wrap; justify-content: space-betw
 .keys span { margin-right: 8px; }
 kbd { padding: 0 5px; border: 1px solid var(--edge); border-radius: 3px; font: 0.95em var(--mono); }
 
-@media (max-width: 900px) {
+/* By the width of the list itself, which the details pane also changes. */
+@container (max-width: 800px) {
   .hash, .who .name { display: none; }
   .who { width: auto; }
 }
+@container (max-width: 480px) { .when { display: none; } }
 @media (max-width: 720px) {
   #body { flex-direction: column; }
   #side { width: auto; height: 50%; border-left: 0; border-top: 1px solid var(--edge); }

@@ -69,7 +69,7 @@
     el('span', { class: 'what' }, marked && el('span', { class: 'mark', text: 'Compare' }), row.kind === 'stash' && el('span', { class: 'chip stash' }, icon('stash'), el('span', { text: 'stash' })),
       ...row.labels.slice(0, MOST_CHIPS).map(label => chip(label, row)), extra > 0 && el('span', { class: 'chip', title: row.labels.slice(MOST_CHIPS).map(l => l.name).join('\n'), text: `+${extra}` }),
       el('span', { class: 'subject', text: row.subject || '(no message)' })),
-    row.author && el('span', { class: 'who' }, avatar(row.author), el('span', { class: 'name', text: row.author, title: row.email })),
+    row.author && el('span', { class: 'who', title: `${row.author}, ${row.email}` }, avatar(row.author), el('span', { class: 'name', text: row.author })),
     el('span', { class: 'when', text: row.when, title: row.stamp }), el('code', { class: 'hash', text: row.kind === 'changes' ? '' : shortHash(row.hash) }));
     node.style.top = top;
     return node;

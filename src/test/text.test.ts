@@ -103,6 +103,13 @@ test('a lookup that is no longer needed is stopped', { timeout: 5000 }, async ()
   stop.abort();
   await assert.rejects(first, LookupFailed);
   await assert.rejects(readPullRequest(never, 'made-up', REPO, 1, stop.signal), LookupFailed);
+
+  // The answer has started, but never ends.
+  const late = new AbortController();
+  const stalls: Fetch = async (_, init) => new Response(new ReadableStream({ start: body => init.signal!.addEventListener('abort', () => body.error(new Error('stopped'))) }));
+  const second = readPullRequest(stalls, 'made-up', REPO, 1, late.signal);
+  setTimeout(() => late.abort(), 50);
+  await assert.rejects(second, LookupFailed);
 });
 
 test('lines are split as Git does', () => {

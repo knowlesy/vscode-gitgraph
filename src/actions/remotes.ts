@@ -79,9 +79,11 @@ const rejected = (error: unknown, branch: string, remote: string): unknown =>
 async function otherName(git: Git, branch: string, target: { remote: string; branch: string; name: string }): Promise<Plan['confirm']> {
   const known = await hashOf(git, `refs/remotes/${target.name}`);
   const added = known ? await commitLines(git, `refs/heads/${branch}`, '--not', known) : [];
+  const effect = !known ? `${target.branch} isn't known here, so it may be created.`
+    : added.length ? `${plural(added.length, 'commit')} will be added to ${target.branch}:\n${listed(added)}` : 'Nothing new would be added.';
   return {
     question: `Push ${branch} to ${target.branch} on ${target.remote}?`,
-    detail: `${branch} follows ${target.name}, which has another name. ${added.length ? `${plural(added.length, 'commit')} will be added to ${target.branch}:\n${listed(added)}` : 'Nothing new would be added.'}`
+    detail: `${branch} follows ${target.name}, which has another name. ${effect}`
       + `\n\nTo give it a remote branch of its own instead, run: git push -u ${word(target.remote)} ${word(branch)}`,
     keep: "Don't Push", go: `Push to ${target.branch}`,
   };

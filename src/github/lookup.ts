@@ -30,27 +30,29 @@ const number = (value: unknown): number => (typeof value === 'number' && Number.
 
 async function get(fetch: Fetch, token: string, path: string, signal?: AbortSignal): Promise<unknown> {
   const stop = new AbortController(), cancel = (): void => stop.abort();
-  let late = false, response: Response;
+  let late = false, status: number;
   const timer = setTimeout(() => { late = true; cancel(); }, LIMIT_MS);
   if (signal?.aborted) { cancel(); }
   signal?.addEventListener('abort', cancel, { once: true });
   try {
-    response = await fetch(`https://api.github.com/${path}`, {
+    const response = await fetch(`https://api.github.com/${path}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'simple-git-graph' },
       redirect: 'error', // Never take the token anywhere else.
       signal: stop.signal,
     });
-  } catch {
+    if (response.ok) { return await response.json(); }
+    status = response.status;
+  } catch (error) {
+    if (error instanceof SyntaxError) { throw new LookupFailed('GitHub sent an answer that could not be read.'); }
     throw new LookupFailed(late ? "GitHub didn't answer in time." : "GitHub couldn't be reached.");
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', cancel);
   }
-  if (response.status === 401) { throw new LookupFailed('GitHub no longer accepts this sign-in. Sign in again from the Accounts menu.'); }
-  if (response.status === 404) { throw new LookupFailed("GitHub has no such pull request, or your account can't see it."); }
-  if (response.status === 403 || response.status === 429) { throw new LookupFailed('GitHub refused the request. Your account may lack access, or has asked too often.'); }
-  if (!response.ok) { throw new LookupFailed(`GitHub answered with an error (${response.status}).`); }
-  try { return await response.json(); } catch { throw new LookupFailed('GitHub sent an answer that could not be read.'); }
+  if (status === 401) { throw new LookupFailed('GitHub no longer accepts this sign-in. Sign in again from the Accounts menu.'); }
+  if (status === 404) { throw new LookupFailed("GitHub has no such pull request, or your account can't see it."); }
+  if (status === 403 || status === 429) { throw new LookupFailed('GitHub refused the request. Your account may lack access, or has asked too often.'); }
+  throw new LookupFailed(`GitHub answered with an error (${status}).`);
 }
 
 const place = ({ owner, name }: GitHubRepo): string => `repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;

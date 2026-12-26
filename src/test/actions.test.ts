@@ -431,6 +431,8 @@ test('push asks before a branch goes to a remote branch of another name', async 
   await plan.run();
   assert.equal(repo.run('ls-remote', 'origin', 'refs/heads/main').split('\t')[0], mine);
   assert.equal((await remotes.push(repo.git, 'main')).confirm, undefined);
+  repo.run('update-ref', '-d', 'refs/remotes/origin/main'); // As after a fetch that prunes a deleted branch.
+  assert.match((await remotes.push(repo.git, 'feature')).confirm!.detail, /main isn't known here, so it may be created/);
 });
 
 test('pull: up to date, forward, and both sides changed', async () => {

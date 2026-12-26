@@ -12,7 +12,7 @@ const RECENT = 500;
 const PREFIX = { branch: 'refs/heads/', remote: 'refs/remotes/', tag: 'refs/tags/' };
 
 /** What a menu in the graph passes to a command. Checked, because any extension can run a command. */
-export interface Target { root?: string; hash?: string; name?: string; kind?: Ref['kind'] }
+export interface Target { root?: string; hash?: string; name?: string; kind?: Ref['kind']; /** A name was given, but it can't be used. */ badName?: boolean }
 
 export function targetOf(value: unknown): Target {
   const v = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
@@ -20,6 +20,7 @@ export function targetOf(value: unknown): Target {
     root: typeof v.root === 'string' ? v.root : undefined,
     hash: isHash(v.hash) ? v.hash : undefined,
     name: isName(v.name) ? v.name : undefined,
+    badName: v.name !== undefined && !isName(v.name),
     kind: v.kind === 'branch' || v.kind === 'remote' || v.kind === 'tag' ? v.kind : undefined,
   };
 }

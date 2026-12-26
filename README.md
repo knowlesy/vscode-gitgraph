@@ -92,6 +92,7 @@ Nothing else uses the network, apart from fetch, pull and push when you run them
 - File history shows the newest 1,000 versions. Versions over 20,000 lines or 5 MB, and files that aren't text, can't be shown side by side.
 - If an unrelated file once had the same name as this one and was merged in, it can appear in the history.
 - There is no blame for files over 100,000 lines. Unsaved edits to a file that isn't UTF-8 can show as not committed.
+- Checking out, merging and rebasing overwrite ignored files that are in the way, as Git does by default. Reset and discard refuse instead.
 - Rebase and drop refuse to run if they would flatten a merge.
 
 ## Develop

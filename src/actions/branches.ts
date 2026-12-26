@@ -199,7 +199,7 @@ export async function resetBranch(git: Git, hash: string, mode: ResetMode): Prom
     };
   }
   const leaving = await commitLines(git, `${hash}..HEAD`), files = tracked(status);
-  await overwritten(git, status, hash);
+  await overwritten(git, hash);
   return {
     confirm: {
       question: `Move ${name} to ${short(hash)} and discard everything after it?`,
@@ -212,6 +212,7 @@ export async function resetBranch(git: Git, hash: string, mode: ResetMode): Prom
     },
     run: async () => {
       await unchanged(git, status);
+      await overwritten(git, hash);
       const saved = await saveChanges(git);
       await git.change(['reset', '--hard', hash, '--']);
       return { message: `Moved ${name} to ${short(hash)}.`, undo: `git reset --keep ${head}${saved ? ` && git stash apply ${saved}` : ''}` };

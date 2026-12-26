@@ -1,28 +1,42 @@
 // Actions on uncommitted changes and stashes.
 
-import { pathsIn } from '../git/details';
+import { lstat } from 'node:fs/promises';
+import * as path from 'node:path';
 import { short } from '../git/names';
 import { readStashes, Stash } from '../git/refs';
 import { Git, GitError } from '../git/run';
-import { readStatus, Status } from '../git/status';
+import { readStatus } from '../git/status';
 import { inline, listed, plural } from '../text';
 import { Done, Plan, ready, readyAndClean, Refused, tracked, unchanged } from './plan';
 
 /** Keeps a copy of uncommitted changes that nothing else refers to, so they can be brought back for a while. */
 export const saveChanges = async (git: Git): Promise<string> => (await git.change(['stash', 'create'])).trim();
 
-/** A hard reset overwrites files Git doesn't track if the target commit has a file of the same name. */
-export async function overwritten(git: Git, status: Status, hash: string): Promise<void> {
-  const untracked = status.files.filter(f => f.untracked).map(f => f.path), found: string[] = [];
-  for (let i = 0; i < untracked.length; i += 200) { found.push(...await pathsIn(git, hash, untracked.slice(i, i + 200))); }
-  if (found.length) { throw new Refused(`These files aren't in Git yet, and would be overwritten. Move or commit them first: ${inline(found)}`); }
+/** The path and the folders it is in: `a/b/c`, `a/b` and `a`. */
+const withFolders = (file: string): string[] => file.split('/').map((_, i, parts) => parts.slice(0, i + 1).join('/'));
+
+const isFolder = (full: string): Promise<boolean> => lstat(full).then(found => found.isDirectory(), () => true);
+
+/**
+ * A hard reset deletes whatever is in the way of the files it writes, even if Git ignores it, and nothing can bring that back.
+ * So this refuses if a path that the target has and the index doesn't is taken, or if one of its folders is a file.
+ */
+export async function overwritten(git: Git, hash: string): Promise<void> {
+  const added = (await git.read(['diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=D', hash, '--'])).split('\0').filter(Boolean);
+  const folders = [...new Set(added.flatMap(file => withFolders(file).slice(0, -1)))], places = [...added];
+  for (const folder of folders) { if (!await isFolder(path.join(git.root, folder))) { places.push(folder); } }
+  const found: string[] = [];
+  for (let i = 0; i < places.length; i += 200) {
+    found.push(...(await git.read(['ls-files', '--others', '-z', '--', ...places.slice(i, i + 200)])).split('\0').filter(Boolean));
+  }
+  if (found.length) { throw new Refused(`These files aren't tracked by Git, and would be overwritten. Move or commit them first: ${inline([...new Set(found)])}`); }
 }
 
 export async function discardChanges(git: Git): Promise<Plan> {
   const status = await ready(git), files = tracked(status);
   if (!status.head) { throw new Refused('There are no commits yet, so there is nothing to go back to.'); }
   if (!files.length) { throw new Refused('There are no uncommitted changes to discard.'); }
-  await overwritten(git, status, status.head);
+  await overwritten(git, 'HEAD');
   return {
     confirm: {
       question: `Discard all uncommitted changes in ${plural(files.length, 'file')}?`,
@@ -31,6 +45,7 @@ export async function discardChanges(git: Git): Promise<Plan> {
     },
     run: async () => {
       await unchanged(git, status);
+      await overwritten(git, 'HEAD');
       const saved = await saveChanges(git);
       await git.change(['reset', '--hard', 'HEAD', '--']);
       return { message: `Discarded uncommitted changes in ${plural(files.length, 'file')}.`, undo: saved && `git stash apply ${saved}` };

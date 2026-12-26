@@ -243,6 +243,48 @@ test('a hard reset never overwrites a file Git does not track', async () => {
   assert.equal(read(repo, 'two.txt'), 'only copy');
 });
 
+test('hard reset and discard never overwrite ignored files, or what is in the way of a file or folder', async () => {
+  const repo = new TestRepo();
+  const old = repo.commit('settings', 'local.env', 'old\n');
+  repo.run('rm', '-q', '--cached', 'local.env');
+  repo.commit('ignore it', '.gitignore', 'local.env\n');
+  repo.write('local.env', 'mine\n');
+  await refuses(branches.resetBranch(repo.git, old, 'hard'), /aren't tracked by Git[^]*local\.env/);
+  assert.equal(read(repo, 'local.env'), 'mine\n');
+
+  const other = new TestRepo();
+  other.commit('one', 'secret.txt', 'old\n');
+  other.write('secret.txt', 'mine\n');
+  other.write('.gitignore', 'secret.txt\n');
+  other.run('rm', '-q', '--cached', '-f', 'secret.txt');
+  await refuses(changes.discardChanges(other.git), /secret\.txt/);
+  assert.equal(read(other, 'secret.txt'), 'mine\n');
+
+  const shapes = new TestRepo();
+  const file = shapes.commit('a file', 'thing', 'x\n');
+  shapes.run('rm', '-q', 'thing');
+  const folder = shapes.commit('a folder', 'place/x', 'x\n');
+  shapes.run('rm', '-q', '-r', 'place');
+  shapes.commit('neither', 'last.txt');
+  shapes.write('thing/mine', 'mine\n');
+  await refuses(branches.resetBranch(shapes.git, file, 'hard'), /thing\/mine/);
+  shapes.write('place', 'mine\n');
+  await refuses(branches.resetBranch(shapes.git, folder, 'hard'), /place/);
+  // A file that appears while the question is on screen is safe too.
+  shapes.run('clean', '-fdq');
+  const plan = await branches.resetBranch(shapes.git, file, 'hard');
+  shapes.write('thing', 'mine\n');
+  await refuses(plan.run(), /thing/);
+  assert.equal(read(shapes, 'thing'), 'mine\n');
+  // A tracked file that becomes a folder is an ordinary change, and is not refused.
+  const plain = new TestRepo();
+  const first = plain.commit('a folder', 'both/x', 'x\n');
+  plain.run('rm', '-q', '-r', 'both');
+  plain.commit('a file', 'both', 'x\n');
+  await act(branches.resetBranch(plain.git, first, 'hard'));
+  assert.equal(read(plain, 'both/x'), 'x\n');
+});
+
 test('drop a commit from the middle, the top, and where it cannot be dropped', async () => {
   const { repo, one, two, three, four } = forked();
   repo.run('checkout', '-q', 'side');

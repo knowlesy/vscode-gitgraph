@@ -19,7 +19,7 @@ export class CommitWindow {
   show(git: Git, hash: string): void {
     this.target = { git, hash };
     if (!this.panel) {
-      const panel = this.panel = openPage(this.extension, 'simpleGitGraph.commit',
+      const panel = this.panel = openPage(this.extension, 'ggraph.commit',
         { id: 'commit-app', title: 'Commit', scripts: ['common.js', 'details.js', 'commit.js'], styles: ['common.css', 'details.css'] },
         { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true });
       panel.webview.onDidReceiveMessage((message: unknown) => {

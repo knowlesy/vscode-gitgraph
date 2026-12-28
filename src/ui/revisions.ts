@@ -6,7 +6,7 @@ import { fileAt, WORKING_TREE } from '../git/details';
 import { isHash, isRepoPath, short } from '../git/names';
 import { Repositories } from './repositories';
 
-const SCHEME = 'simple-git-graph';
+const SCHEME = 'ggraph';
 
 interface Address { root: string; hash: string; path: string }
 

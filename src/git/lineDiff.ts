@@ -31,7 +31,7 @@ export function sharedLines(changes: Change[], lengthA: number, lengthB: number)
 
 /** The texts are written to a private temporary folder, because one of them can be an unsaved edit. */
 export async function matchLines(git: Git, a: string[], b: string[], signal?: AbortSignal): Promise<[number, number][]> {
-  const folder = await mkdtemp(path.join(tmpdir(), 'simple-git-graph-'));
+  const folder = await mkdtemp(path.join(tmpdir(), 'ggraph-'));
   try {
     const files = [path.join(folder, 'a'), path.join(folder, 'b')];
     await Promise.all([a, b].map((lines, i) => writeFile(files[i], lines.map(line => `${line}\n`).join(''), { mode: 0o600 })));

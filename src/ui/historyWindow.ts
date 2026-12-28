@@ -52,7 +52,7 @@ class FileWindow {
 
   constructor(extension: vscode.Uri, repositories: Repositories, private readonly uri: vscode.Uri, private readonly file: FileInRepository, onClose: () => void) {
     this.git = file.git;
-    this.panel = openPage(extension, 'simpleGitGraph.history', {
+    this.panel = openPage(extension, 'ggraph.history', {
       id: 'history-app', title: `History: ${path.posix.basename(file.path)}`, scripts: ['common.js', 'lanes.js', 'history.js'], styles: ['common.css', 'history.css'],
     }, vscode.ViewColumn.Active);
     this.panel.webview.onDidReceiveMessage((value: unknown) => {

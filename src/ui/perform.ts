@@ -41,7 +41,7 @@ async function report({ message, undo, stopped }: Done): Promise<void> {
     const choices = ['Continue', ...(stopped === 'merge' ? [] : ['Skip']), 'Abort'];
     const answer = await vscode.window.showWarningMessage(message, ...choices);
     const command = { Continue: 'continueOperation', Skip: 'skipCommit', Abort: 'abortOperation' }[answer ?? ''];
-    if (command) { await vscode.commands.executeCommand(`simpleGitGraph.${command}`); }
+    if (command) { await vscode.commands.executeCommand(`ggraph.${command}`); }
     return;
   }
   const answer = await vscode.window.showInformationMessage(message, ...(undo ? [COPY_UNDO] : []));

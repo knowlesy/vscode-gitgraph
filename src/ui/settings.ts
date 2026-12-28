@@ -4,7 +4,7 @@ import * as vscode from 'vscode';
 import type { Order } from '../git/log';
 import { age, stamp } from '../text';
 
-const SECTION = 'simpleGitGraph';
+const SECTION = 'ggraph';
 
 type Parts<K extends string> = Record<K, boolean>;
 export type NotePart = 'author' | 'date' | 'message' | 'pullRequest';

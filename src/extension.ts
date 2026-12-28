@@ -43,7 +43,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       void vscode.window.showErrorMessage(`Git couldn't do that: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
-  const command = (id: string, run: (argument?: unknown) => unknown): vscode.Disposable => vscode.commands.registerCommand(`simpleGitGraph.${id}`, run);
+  const command = (id: string, run: (argument?: unknown) => unknown): vscode.Disposable => vscode.commands.registerCommand(`ggraph.${id}`, run);
 
   context.subscriptions.push(
     repositories, history, graph, commit, new Revisions(repositories).register(), new BlameView(cache, repositories), { dispose: () => cache.clear() },

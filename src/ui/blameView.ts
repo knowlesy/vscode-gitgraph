@@ -114,7 +114,7 @@ function hoverText(blamed: Blamed, repo: GitHubRepo | undefined): vscode.Markdow
   const target = lineTarget(blamed);
   if (shows.links && target) {
     const link = (label: string, command: string): string => `[${label}](command:${command}?${encodeURIComponent(JSON.stringify([target]))})`;
-    const commands = ['simpleGitGraph.openCommit', 'simpleGitGraph.openChange', 'simpleGitGraph.showInGraph'];
+    const commands = ['ggraph.openCommit', 'ggraph.openChange', 'ggraph.showInGraph'];
     const links = new vscode.MarkdownString([link('Details', commands[0]), link('Change', commands[1]), link('Graph', commands[2])].join(' · '));
     links.isTrusted = { enabledCommands: commands };
     contents.push(links);

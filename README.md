@@ -65,21 +65,21 @@ Right-click something in the graph, or type **Simple Git Graph** in the Command 
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `simpleGitGraph.blame.lineNote` | `true` | Shows the note on the current line. |
-| `simpleGitGraph.blame.lineNoteShows` | author, date, message | What the note shows. Can add the pull request number. |
-| `simpleGitGraph.blame.hover` | `anywhere` | Where to point for the hover: `anywhere` on a line, only at the `note`, or `off`. |
-| `simpleGitGraph.blame.hoverShows` | everything | What the hover shows. |
-| `simpleGitGraph.dateFormat` | `relative` | `relative` for "3 months ago", `absolute` for "2026-01-31 14:05". |
-| `simpleGitGraph.graph.order` | `date` | `date` for newest first, `topology` to keep each branch's commits together. |
-| `simpleGitGraph.graph.shows` | everything | Remote branches, tags, stashes and uncommitted changes. |
-| `simpleGitGraph.fetch.prune` | `false` | Fetch also removes remote branches that no longer exist on the remote. |
-| `simpleGitGraph.github.lookup` | `false` | Looks up pull requests on GitHub. See below. |
+| `ggraph.blame.lineNote` | `true` | Shows the note on the current line. |
+| `ggraph.blame.lineNoteShows` | author, date, message | What the note shows. Can add the pull request number. |
+| `ggraph.blame.hover` | `anywhere` | Where to point for the hover: `anywhere` on a line, only at the `note`, or `off`. |
+| `ggraph.blame.hoverShows` | everything | What the hover shows. |
+| `ggraph.dateFormat` | `relative` | `relative` for "3 months ago", `absolute` for "2026-01-31 14:05". |
+| `ggraph.graph.order` | `date` | `date` for newest first, `topology` to keep each branch's commits together. |
+| `ggraph.graph.shows` | everything | Remote branches, tags, stashes and uncommitted changes. |
+| `ggraph.fetch.prune` | `false` | Fetch also removes remote branches that no longer exist on the remote. |
+| `ggraph.github.lookup` | `false` | Looks up pull requests on GitHub. See below. |
 
 ## Pull requests and privacy
 
 Pull request numbers come from commit messages such as `Add search (#12)`, with no network use. Links to them appear for remotes on `github.com`.
 
-If you turn on `simpleGitGraph.github.lookup`, a commit's details also show the pull request's title, state, author, description and files. It uses VS Code's own GitHub sign-in and asks before signing in. It sends only the repository's name and the commit or pull request number, and only to `api.github.com`. GitHub's permission for private repositories, `repo`, also allows writing, because GitHub offers no read-only one here. This extension only reads.
+If you turn on `ggraph.github.lookup`, a commit's details also show the pull request's title, state, author, description and files. It uses VS Code's own GitHub sign-in and asks before signing in. It sends only the repository's name and the commit or pull request number, and only to `api.github.com`. GitHub's permission for private repositories, `repo`, also allows writing, because GitHub offers no read-only one here. This extension only reads.
 
 Nothing else uses the network, apart from fetch, pull and push when you run them. There is no telemetry.
 

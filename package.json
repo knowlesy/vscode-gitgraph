@@ -1,5 +1,5 @@
 {
-  "name": "simple-git-graph",
+  "name": "vscode-ggraph",
   "displayName": "Simple Git Graph",
   "description": "See who changed a line and why, browse the repository as a graph, and compare versions of a file side by side.",
   "version": "0.1.0",
@@ -8,7 +8,7 @@
   "icon": "images/icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/knowlesy/vscode-gitgraph"
+    "url": "https://github.com/knowlesy/vscode-ggraph"
   },
   "engines": {
     "vscode": "^1.85.0"
@@ -48,194 +48,194 @@
   "contributes": {
     "commands": [
       {
-        "command": "simpleGitGraph.showGraph",
+        "command": "ggraph.showGraph",
         "title": "Show Graph",
         "category": "Simple Git Graph",
         "icon": "$(git-merge)"
       },
       {
-        "command": "simpleGitGraph.showFileHistory",
+        "command": "ggraph.showFileHistory",
         "title": "Show File History",
         "category": "Simple Git Graph",
         "icon": "$(history)"
       },
       {
-        "command": "simpleGitGraph.openCommit",
+        "command": "ggraph.openCommit",
         "title": "Show Commit for This Line",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.openChange",
+        "command": "ggraph.openChange",
         "title": "Show Change for This Line",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.showInGraph",
+        "command": "ggraph.showInGraph",
         "title": "Show This Line in the Graph",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.openPullRequest",
+        "command": "ggraph.openPullRequest",
         "title": "Open Pull Request for This Line",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.toggleLineNote",
+        "command": "ggraph.toggleLineNote",
         "title": "Toggle Note on the Current Line",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.createBranch",
+        "command": "ggraph.createBranch",
         "title": "Create Branch...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.checkoutBranch",
+        "command": "ggraph.checkoutBranch",
         "title": "Check Out Branch...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.renameBranch",
+        "command": "ggraph.renameBranch",
         "title": "Rename Branch...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.deleteBranch",
+        "command": "ggraph.deleteBranch",
         "title": "Delete Branch...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.deleteRemoteBranch",
+        "command": "ggraph.deleteRemoteBranch",
         "title": "Delete Remote Branch...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.merge",
+        "command": "ggraph.merge",
         "title": "Merge into Current Branch...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.rebase",
+        "command": "ggraph.rebase",
         "title": "Rebase Current Branch onto...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.reset",
+        "command": "ggraph.reset",
         "title": "Move Current Branch Here (Reset)...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.fetch",
+        "command": "ggraph.fetch",
         "title": "Fetch",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.pull",
+        "command": "ggraph.pull",
         "title": "Pull",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.push",
+        "command": "ggraph.push",
         "title": "Push",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.forcePush",
+        "command": "ggraph.forcePush",
         "title": "Force Push with Lease...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.addTag",
+        "command": "ggraph.addTag",
         "title": "Add Tag...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.deleteTag",
+        "command": "ggraph.deleteTag",
         "title": "Delete Tag...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.pushTag",
+        "command": "ggraph.pushTag",
         "title": "Push Tag...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.checkoutCommit",
+        "command": "ggraph.checkoutCommit",
         "title": "Check Out Commit...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.cherryPick",
+        "command": "ggraph.cherryPick",
         "title": "Cherry-Pick...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.revert",
+        "command": "ggraph.revert",
         "title": "Revert Commit...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.dropCommit",
+        "command": "ggraph.dropCommit",
         "title": "Drop Commit...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.discardChanges",
+        "command": "ggraph.discardChanges",
         "title": "Discard Uncommitted Changes...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.cleanFiles",
+        "command": "ggraph.cleanFiles",
         "title": "Delete Untracked Files...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.stash",
+        "command": "ggraph.stash",
         "title": "Stash Changes...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.applyStash",
+        "command": "ggraph.applyStash",
         "title": "Apply Stash...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.popStash",
+        "command": "ggraph.popStash",
         "title": "Pop Stash...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.dropStash",
+        "command": "ggraph.dropStash",
         "title": "Drop Stash...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.continueOperation",
+        "command": "ggraph.continueOperation",
         "title": "Continue Merge, Rebase, Cherry-Pick or Revert",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.skipCommit",
+        "command": "ggraph.skipCommit",
         "title": "Skip This Commit...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.abortOperation",
+        "command": "ggraph.abortOperation",
         "title": "Abort Merge, Rebase, Cherry-Pick or Revert...",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.markForCompare",
+        "command": "ggraph.markForCompare",
         "title": "Mark for Compare",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.copyHash",
+        "command": "ggraph.copyHash",
         "title": "Copy Hash",
         "category": "Simple Git Graph"
       },
       {
-        "command": "simpleGitGraph.copyName",
+        "command": "ggraph.copyName",
         "title": "Copy Name",
         "category": "Simple Git Graph"
       }
@@ -243,223 +243,223 @@
     "menus": {
       "webview/context": [
         {
-          "command": "simpleGitGraph.markForCompare",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'commit'",
+          "command": "ggraph.markForCompare",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
           "group": "1_compare@1"
         },
         {
-          "command": "simpleGitGraph.checkoutCommit",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'commit'",
+          "command": "ggraph.checkoutCommit",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
           "group": "2_branch@1"
         },
         {
-          "command": "simpleGitGraph.createBranch",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'commit'",
+          "command": "ggraph.createBranch",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
           "group": "2_branch@2"
         },
         {
-          "command": "simpleGitGraph.addTag",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'commit'",
+          "command": "ggraph.addTag",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
           "group": "2_branch@3"
         },
         {
-          "command": "simpleGitGraph.cherryPick",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'commit'",
+          "command": "ggraph.cherryPick",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
           "group": "3_apply@1"
         },
         {
-          "command": "simpleGitGraph.merge",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'commit'",
+          "command": "ggraph.merge",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
           "group": "3_apply@2"
         },
         {
-          "command": "simpleGitGraph.revert",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'commit'",
+          "command": "ggraph.revert",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
           "group": "3_apply@3"
         },
         {
-          "command": "simpleGitGraph.reset",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'commit'",
+          "command": "ggraph.reset",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
           "group": "4_rewrite@1"
         },
         {
-          "command": "simpleGitGraph.dropCommit",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'commit'",
+          "command": "ggraph.dropCommit",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
           "group": "4_rewrite@2"
         },
         {
-          "command": "simpleGitGraph.copyHash",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'commit'",
+          "command": "ggraph.copyHash",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
           "group": "9_copy@1"
         },
         {
-          "command": "simpleGitGraph.checkoutBranch",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'branch' && !current",
+          "command": "ggraph.checkoutBranch",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch' && !current",
           "group": "1_checkout@1"
         },
         {
-          "command": "simpleGitGraph.merge",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'branch' && !current",
+          "command": "ggraph.merge",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch' && !current",
           "group": "2_join@1"
         },
         {
-          "command": "simpleGitGraph.rebase",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'branch' && !current",
+          "command": "ggraph.rebase",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch' && !current",
           "group": "2_join@2"
         },
         {
-          "command": "simpleGitGraph.pull",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'branch' && current",
+          "command": "ggraph.pull",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch' && current",
           "group": "3_remote@1"
         },
         {
-          "command": "simpleGitGraph.push",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'branch'",
+          "command": "ggraph.push",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch'",
           "group": "3_remote@2"
         },
         {
-          "command": "simpleGitGraph.forcePush",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'branch' && replaceable",
+          "command": "ggraph.forcePush",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch' && replaceable",
           "group": "3_remote@3"
         },
         {
-          "command": "simpleGitGraph.renameBranch",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'branch'",
+          "command": "ggraph.renameBranch",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch'",
           "group": "4_change@1"
         },
         {
-          "command": "simpleGitGraph.deleteBranch",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'branch' && !current",
+          "command": "ggraph.deleteBranch",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch' && !current",
           "group": "4_change@2"
         },
         {
-          "command": "simpleGitGraph.copyName",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'branch'",
+          "command": "ggraph.copyName",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch'",
           "group": "9_copy@1"
         },
         {
-          "command": "simpleGitGraph.checkoutBranch",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'remote'",
+          "command": "ggraph.checkoutBranch",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'remote'",
           "group": "1_checkout@1"
         },
         {
-          "command": "simpleGitGraph.merge",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'remote'",
+          "command": "ggraph.merge",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'remote'",
           "group": "2_join@1"
         },
         {
-          "command": "simpleGitGraph.rebase",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'remote'",
+          "command": "ggraph.rebase",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'remote'",
           "group": "2_join@2"
         },
         {
-          "command": "simpleGitGraph.deleteRemoteBranch",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'remote' && replaceable",
+          "command": "ggraph.deleteRemoteBranch",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'remote' && replaceable",
           "group": "4_change@1"
         },
         {
-          "command": "simpleGitGraph.copyName",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'remote'",
+          "command": "ggraph.copyName",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'remote'",
           "group": "9_copy@1"
         },
         {
-          "command": "simpleGitGraph.checkoutCommit",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'tag'",
+          "command": "ggraph.checkoutCommit",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'tag'",
           "group": "1_checkout@1"
         },
         {
-          "command": "simpleGitGraph.merge",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'tag'",
+          "command": "ggraph.merge",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'tag'",
           "group": "2_join@1"
         },
         {
-          "command": "simpleGitGraph.pushTag",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'tag'",
+          "command": "ggraph.pushTag",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'tag'",
           "group": "3_remote@1"
         },
         {
-          "command": "simpleGitGraph.deleteTag",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'tag'",
+          "command": "ggraph.deleteTag",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'tag'",
           "group": "4_change@1"
         },
         {
-          "command": "simpleGitGraph.copyName",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'tag'",
+          "command": "ggraph.copyName",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'tag'",
           "group": "9_copy@1"
         },
         {
-          "command": "simpleGitGraph.applyStash",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'stash'",
+          "command": "ggraph.applyStash",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'stash'",
           "group": "1_use@1"
         },
         {
-          "command": "simpleGitGraph.popStash",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'stash'",
+          "command": "ggraph.popStash",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'stash'",
           "group": "1_use@2"
         },
         {
-          "command": "simpleGitGraph.markForCompare",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'stash'",
+          "command": "ggraph.markForCompare",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'stash'",
           "group": "2_compare@1"
         },
         {
-          "command": "simpleGitGraph.dropStash",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'stash'",
+          "command": "ggraph.dropStash",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'stash'",
           "group": "4_change@1"
         },
         {
-          "command": "simpleGitGraph.copyHash",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'stash'",
+          "command": "ggraph.copyHash",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'stash'",
           "group": "9_copy@1"
         },
         {
-          "command": "simpleGitGraph.stash",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'changes'",
+          "command": "ggraph.stash",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'changes'",
           "group": "1_keep@1"
         },
         {
-          "command": "simpleGitGraph.discardChanges",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'changes'",
+          "command": "ggraph.discardChanges",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'changes'",
           "group": "4_change@1"
         },
         {
-          "command": "simpleGitGraph.cleanFiles",
-          "when": "webviewId == 'simpleGitGraph.graph' && webviewSection == 'changes'",
+          "command": "ggraph.cleanFiles",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'changes'",
           "group": "4_change@2"
         }
       ],
       "scm/title": [
         {
-          "command": "simpleGitGraph.showGraph",
+          "command": "ggraph.showGraph",
           "when": "scmProvider == git",
           "group": "navigation@90"
         }
       ],
       "editor/title/context": [
         {
-          "command": "simpleGitGraph.showFileHistory",
+          "command": "ggraph.showFileHistory",
           "when": "resourceScheme == file && gitOpenRepositoryCount != 0",
-          "group": "3_simpleGitGraph@1"
+          "group": "3_ggraph@1"
         }
       ],
       "explorer/context": [
         {
-          "command": "simpleGitGraph.showFileHistory",
+          "command": "ggraph.showFileHistory",
           "when": "resourceScheme == file && !explorerResourceIsFolder && gitOpenRepositoryCount != 0",
           "group": "3_compare@45"
         }
       ],
       "commandPalette": [
         {
-          "command": "simpleGitGraph.markForCompare",
+          "command": "ggraph.markForCompare",
           "when": "false"
         },
         {
-          "command": "simpleGitGraph.copyHash",
+          "command": "ggraph.copyHash",
           "when": "false"
         },
         {
-          "command": "simpleGitGraph.copyName",
+          "command": "ggraph.copyName",
           "when": "false"
         }
       ]
@@ -467,13 +467,13 @@
     "configuration": {
       "title": "Simple Git Graph",
       "properties": {
-        "simpleGitGraph.blame.lineNote": {
+        "ggraph.blame.lineNote": {
           "type": "boolean",
           "default": true,
           "description": "Show a quiet note at the end of the current line, saying who last changed it.",
           "order": 1
         },
-        "simpleGitGraph.blame.lineNoteShows": {
+        "ggraph.blame.lineNoteShows": {
           "type": "object",
           "markdownDescription": "What the note at the end of the line shows.",
           "additionalProperties": false,
@@ -507,7 +507,7 @@
           },
           "order": 2
         },
-        "simpleGitGraph.blame.hover": {
+        "ggraph.blame.hover": {
           "type": "string",
           "enum": [
             "anywhere",
@@ -523,7 +523,7 @@
           "description": "Where to point to see the full story of a line.",
           "order": 3
         },
-        "simpleGitGraph.blame.hoverShows": {
+        "ggraph.blame.hoverShows": {
           "type": "object",
           "markdownDescription": "What the hover shows.",
           "additionalProperties": false,
@@ -569,7 +569,7 @@
           },
           "order": 4
         },
-        "simpleGitGraph.dateFormat": {
+        "ggraph.dateFormat": {
           "type": "string",
           "enum": [
             "relative",
@@ -583,7 +583,7 @@
           "description": "How dates are written.",
           "order": 5
         },
-        "simpleGitGraph.graph.order": {
+        "ggraph.graph.order": {
           "type": "string",
           "enum": [
             "date",
@@ -597,7 +597,7 @@
           "description": "The order of commits in the graph. A commit is always above its parents.",
           "order": 6
         },
-        "simpleGitGraph.graph.shows": {
+        "ggraph.graph.shows": {
           "type": "object",
           "markdownDescription": "What the graph shows besides local branches.",
           "additionalProperties": false,
@@ -631,13 +631,13 @@
           },
           "order": 7
         },
-        "simpleGitGraph.fetch.prune": {
+        "ggraph.fetch.prune": {
           "type": "boolean",
           "default": false,
           "description": "When fetching, also remove remote branches from the graph that no longer exist on the remote.",
           "order": 8
         },
-        "simpleGitGraph.github.lookup": {
+        "ggraph.github.lookup": {
           "type": "boolean",
           "default": false,
           "scope": "application",

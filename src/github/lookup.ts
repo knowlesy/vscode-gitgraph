@@ -36,7 +36,7 @@ async function get(fetch: Fetch, token: string, path: string, signal?: AbortSign
   signal?.addEventListener('abort', cancel, { once: true });
   try {
     const response = await fetch(`https://api.github.com/${path}`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'simple-git-graph' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'vscode-ggraph' },
       redirect: 'error', // Never take the token anywhere else.
       signal: stop.signal,
     });

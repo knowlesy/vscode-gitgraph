@@ -64,7 +64,7 @@ export class GraphWindow {
   }
 
   private create(): void {
-    const panel = this.panel = openPage(this.extension, 'simpleGitGraph.graph', {
+    const panel = this.panel = openPage(this.extension, 'ggraph.graph', {
       id: 'graph-app', title: 'G Graph', scripts: ['common.js', 'lanes.js', 'details.js', 'graph.js'], styles: ['common.css', 'details.css', 'graph.css'],
     }, vscode.ViewColumn.Active);
     panel.webview.onDidReceiveMessage((value: unknown) => {
@@ -114,7 +114,7 @@ export class GraphWindow {
       case 'reveal': this.wanted = { hash: message.hash, details: true }; return this.revealWanted();
       case 'locate': this.post({ type: 'located', hash: message.hash, row: await history?.indexOf(message.hash) ?? -1 }); return;
       case 'closeDetails': this.details.cancel(); return;
-      case 'command': await vscode.commands.executeCommand(`simpleGitGraph.${message.command}`, { root: git?.root }); return;
+      case 'command': await vscode.commands.executeCommand(`ggraph.${message.command}`, { root: git?.root }); return;
       default: return this.details.act(message);
     }
   }

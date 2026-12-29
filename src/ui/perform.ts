@@ -30,7 +30,7 @@ export async function perform<D extends Done>(git: Git, prepare: (signal: AbortS
     return done;
   } catch (error) {
     if (error instanceof Cancelled) { void vscode.window.showInformationMessage('Stopped. Fetch to see what the remote has now.'); }
-    else if (error instanceof Refused) { void vscode.window.showWarningMessage(error.message); }
+    else if (error instanceof Refused) { void vscode.window.showWarningMessage(error.message, { modal: Boolean(error.detail), detail: error.detail }); }
     else { void vscode.window.showErrorMessage(`Git couldn't do that: ${error instanceof Error ? error.message : String(error)}`); }
     return undefined;
   }

@@ -46,6 +46,7 @@ flowchart LR
 ## Decisions
 
 - **Git and repositories come from VS Code's own Git extension**, so both use the same program and agree on which repositories are open. A page or link can only name a repository that is open there.
+- **That extension only looks for changes while VS Code's window is in front.** `outsideChanges.ts` watches the files and Git's own folder, so the graph also keeps up when you work in a terminal beside it.
 - **The page only holds the rows in view.** The full list stays in the extension, which sends 200 rows at a time.
 - **A graph is read from fixed commits, not from branch names,** so it can't change halfway through. A later change starts a new graph, and answers for the old one are dropped.
 - **Git's `--follow` finds a file's earlier names but loses its merges.** The names are collected first, and a second read with all of them gives a connected history.

@@ -30,8 +30,9 @@ export async function overwritten(git: Git, hash: string): Promise<void> {
     found.push(...(await git.read(['ls-files', '--others', '-z', '--', ...places.slice(i, i + 200)])).split('\0').filter(Boolean));
   }
   const files = [...new Set(found)], them = files.length === 1 ? 'it' : 'them';
-  // The names come first, because VS Code cuts a long message off.
-  if (files.length) { throw new Refused(`This would overwrite ${inline(files)}. Git doesn't track ${them}, so move or commit ${them} first.`); }
+  if (files.length) {
+    throw new Refused(`This would overwrite ${plural(files.length, 'file')} that Git doesn't track.`, `${listed(files, 20)}\n\nMove or commit ${them} first. Nothing was changed.`);
+  }
 }
 
 export async function discardChanges(git: Git): Promise<Plan> {

@@ -4,6 +4,7 @@ import { realpathSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { Git } from '../git/run';
+import { OutsideChanges } from './outsideChanges';
 
 // The parts of the Git extension's interface that are used here.
 interface ApiRepository { rootUri: vscode.Uri; state: { onDidChange: vscode.Event<void> } }
@@ -28,6 +29,9 @@ export class Repositories {
   private readonly changed = new vscode.EventEmitter<string>();
   /** Fires with a repository's folder after its branches, commits or files change. */
   readonly onDidChange = this.changed.event;
+  private readonly filesChanged = new vscode.EventEmitter<string>();
+  /** Fires with a repository's folder after only its files change while VS Code's window is in the background. */
+  readonly onDidChangeFiles = this.filesChanged.event;
 
   async start(): Promise<void> {
     const extension = vscode.extensions.getExtension<GitExtension>('vscode.git');
@@ -36,9 +40,9 @@ export class Repositories {
     const connect = (): void => {
       if (this.api || !git.enabled) { return; }
       const api = this.api = git.getAPI(1);
-      api.repositories.forEach(repository => this.watch(repository));
+      api.repositories.forEach(repository => this.watch(repository, api));
       this.subscriptions.push(
-        api.onDidOpenRepository(repository => { this.watch(repository); this.changed.fire(repository.rootUri.fsPath); }),
+        api.onDidOpenRepository(repository => { this.watch(repository, api); this.changed.fire(repository.rootUri.fsPath); }),
         api.onDidCloseRepository(repository => {
           const root = repository.rootUri.fsPath;
           this.watched.get(root)?.dispose();
@@ -53,10 +57,13 @@ export class Repositories {
     connect();
   }
 
-  private watch(repository: ApiRepository): void {
+  private watch(repository: ApiRepository, api: Api): void {
     const root = repository.rootUri.fsPath;
     this.watched.get(root)?.dispose();
-    this.watched.set(root, repository.state.onDidChange(() => this.changed.fire(root)));
+    this.watched.set(root, vscode.Disposable.from(
+      repository.state.onDidChange(() => this.changed.fire(root)),
+      new OutsideChanges(new Git(api.git.path, root), history => (history ? this.changed : this.filesChanged).fire(root)),
+    ));
   }
 
   get roots(): string[] { return this.api?.repositories.map(repository => repository.rootUri.fsPath) ?? []; }
@@ -92,7 +99,7 @@ export class Repositories {
   }
 
   dispose(): void {
-    [...this.subscriptions, ...this.watched.values(), this.changed].forEach(d => d.dispose());
+    [...this.subscriptions, ...this.watched.values(), this.changed, this.filesChanged].forEach(d => d.dispose());
   }
 }
 

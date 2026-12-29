@@ -5,8 +5,10 @@ import { Git, GitError } from '../git/run';
 import { Operation, readOperation, readStatus, Status } from '../git/status';
 import { inline, plural } from '../text';
 
-/** The action wasn't started. The message says why, and what to do about it. */
-export class Refused extends Error {}
+/** The action wasn't started. The message says why, and what to do about it. With a `detail`, such as a list, it is shown as a dialog. */
+export class Refused extends Error {
+  constructor(message: string, readonly detail?: string) { super(message); }
+}
 
 export interface Done {
   message: string;

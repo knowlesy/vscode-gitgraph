@@ -45,6 +45,7 @@ export class GraphWindow {
     this.details = new Details(message => this.post(message), showHistory);
     this.subscriptions = [
       repositories.onDidChange(root => { if (!root || root === this.git?.root) { this.refreshSoon(); } }),
+      repositories.onDidChangeFiles(root => { if (root === this.git?.root) { this.refreshSoon(); } }),
       onSettingsChange(() => { this.signature = ''; this.refreshSoon(); }),
     ];
   }

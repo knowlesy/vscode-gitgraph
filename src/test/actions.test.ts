@@ -14,7 +14,7 @@ import { TestRepo } from './repo';
 const act = async (plan: Promise<Plan>): Promise<Done> => (await plan).run();
 const refuses = (plan: Promise<unknown>, why: RegExp): Promise<void> => assert.rejects(plan, (error: Error) => {
   assert.ok(error instanceof Refused, String(error));
-  assert.match(error.message, why);
+  assert.match([error.message, error.detail].filter(Boolean).join('\n'), why);
   return true;
 });
 const read = (repo: TestRepo, file = 'file.txt'): string => readFileSync(path.join(repo.root, file), 'utf8');
@@ -235,11 +235,11 @@ test('a hard reset never overwrites a file Git does not track', async () => {
   const { repo, two, one } = forked();
   repo.run('reset', '-q', '--hard', one);
   repo.write('two.txt', 'only copy');
-  await refuses(branches.resetBranch(repo.git, two, 'hard'), /^This would overwrite two\.txt\. Git doesn't track it,/);
+  await refuses(branches.resetBranch(repo.git, two, 'hard'), /^This would overwrite 1 file that Git doesn't track\.\n• two\.txt\n\nMove or commit it first/);
   repo.run('reset', '-q', '--hard', two);
   repo.run('rm', '-q', '--cached', 'two.txt');
   repo.write('two.txt', 'only copy');
-  await refuses(changes.discardChanges(repo.git), /^This would overwrite two\.txt\./);
+  await refuses(changes.discardChanges(repo.git), /^This would overwrite 1 file[^]*• two\.txt\n/);
   assert.equal(read(repo, 'two.txt'), 'only copy');
 });
 
@@ -249,7 +249,7 @@ test('hard reset and discard never overwrite ignored files, or what is in the wa
   repo.run('rm', '-q', '--cached', 'local.env');
   repo.commit('ignore it', '.gitignore', 'local.env\n');
   repo.write('local.env', 'mine\n');
-  await refuses(branches.resetBranch(repo.git, old, 'hard'), /^This would overwrite local\.env\. Git doesn't track it,/);
+  await refuses(branches.resetBranch(repo.git, old, 'hard'), /^This would overwrite 1 file[^]*• local\.env\n/);
   assert.equal(read(repo, 'local.env'), 'mine\n');
 
   const other = new TestRepo();

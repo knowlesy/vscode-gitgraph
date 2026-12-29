@@ -12,11 +12,14 @@ export interface Row {
   diff: (Diff | null)[];
 }
 
-/** The characters that differ, when both versions have a line. Null when only one has. */
-export interface Diff { range: [number, number] | null }
+/** Characters `from` up to `to` of a line. */
+export type Range = [from: number, to: number];
 
-/** A run of consecutive changed rows. */
-export interface Hunk { row: number; length: number }
+/** The characters that differ, when both versions have a line. Null when only one has. */
+export interface Diff { range: Range | null }
+
+/** A run of consecutive changed rows, and the columns that differ in it. */
+export interface Hunk { row: number; length: number; columns: number[] }
 
 /** A run of unchanged rows to collapse. */
 export interface Fold { row: number; length: number }
@@ -40,17 +43,15 @@ export const splitLines = (text: string): string[] => {
 const tokens = (line: string): string[] => line.match(/\s+|[\p{L}\p{N}_$]+|[^]/gu) ?? [];
 const size = (list: string[]): number => list.reduce((n, token) => n + token.length, 0);
 
-/** The part of `mine` left after dropping the words both lines share at the start and end. */
-export function differingRange(mine: string, base: string): [number, number] {
+/** The part of `mine` left after dropping the words it shares with `base` at the start and end. */
+export function differingRange(mine: string, base: string): Range {
   const x = tokens(mine), y = tokens(base);
   let start = 0, end = 0;
   while (start < x.length && start < y.length && x[start] === y[start]) { start++; }
   while (end < x.length - start && end < y.length - start && x[x.length - 1 - end] === y[y.length - 1 - end]) { end++; }
-  return [size(x.slice(0, start)), mine.length - size(x.slice(x.length - end))];
+  const from = size(x.slice(0, start)), after = size(x.slice(x.length - end));
+  return [from, mine.length - after];
 }
-
-const describe = (mine: Cell, base: Cell): Diff | null =>
-  mine === base ? null : { range: mine === null || base === null ? null : differingRange(mine, base) };
 
 /** `files` holds each column's lines, or null for a missing file. `pairs` holds what each column shares with the base. */
 export function compare(files: (string[] | null)[], base: number, pairs: Pairs[]): Comparison {
@@ -78,7 +79,9 @@ export function compare(files: (string[] | null)[], base: number, pairs: Pairs[]
       const at = indexIn(other), { column } = other;
       row.text[column] = other.lines[at] ?? null;
       row.line[column] = at + 1;
-      row.diff[column] = describe(row.text[column], row.text[base]);
+      const mine = row.text[column], theirs = row.text[base];
+      if (mine === theirs) { continue; }
+      row.diff[column] = { range: mine === null || theirs === null ? null : differingRange(mine, theirs) };
     }
     rows.push(row);
   };
@@ -91,9 +94,11 @@ export function compare(files: (string[] | null)[], base: number, pairs: Pairs[]
   const hunks: Hunk[] = [], changed = files.map(() => 0);
   rows.forEach((row, r) => {
     row.diff.forEach((diff, column) => { if (diff) { changed[column]++; } });
-    if (!row.diff.some(Boolean)) { return; }
+    const columns = row.diff.flatMap((diff, column) => (diff ? [column] : []));
+    if (!columns.length) { return; }
     const last = hunks[hunks.length - 1];
-    if (last && last.row + last.length === r) { last.length++; } else { hunks.push({ row: r, length: 1 }); }
+    if (last && last.row + last.length === r) { last.length++; last.columns = [...new Set([...last.columns, ...columns])]; }
+    else { hunks.push({ row: r, length: 1, columns }); }
   });
   return { rows, hunks, folds: foldsBetween(hunks, rows.length), changed };
 }

@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { compare, differingRange, Pairs, splitLines } from '../compare/align';
 import { matchLines } from '../git/lineDiff';
-import { Fetch, findPullRequest, LookupFailed, readPullRequest } from '../github/lookup';
+import { Fetch, findPullRequest, LookupFailed, readLabels, readPullRequest } from '../github/lookup';
 import { commitUrl, findGitHubRepo, gitHubRepo, pullRequestNumber, pullRequestUrl } from '../github/pullRequest';
 import { age, clip, inline, listed, plural, stamp } from '../text';
 import { TestRepo } from './repo';
@@ -79,7 +79,7 @@ test('GitHub lookup sends only the repository and number, and only to api.github
 test('GitHub lookup failures are explained and never contain the token', async () => {
   const failures: [Fetch, RegExp][] = [
     [async () => new Response('', { status: 401 }), /Sign in again/], [async () => new Response('', { status: 404 }), /no such pull request/],
-    [async () => new Response('', { status: 429 }), /asked too often/], [async () => new Response('', { status: 500 }), /500/],
+    [async () => new Response('', { status: 429 }), /too many requests/], [async () => new Response('', { status: 403 }), /may lack access/], [async () => new Response('', { status: 500 }), /500/],
     [async () => new Response('not json'), /could not be read/], [async () => { throw new Error('made-up leaked'); }, /couldn't be reached/],
   ];
   for (const [answer, why] of failures) {
@@ -91,6 +91,45 @@ test('GitHub lookup failures are explained and never contain the token', async (
     });
   }
   await assert.rejects(readPullRequest(async () => assert.fail(), 'made-up', REPO, 1.5), LookupFailed);
+});
+
+test('labels are read a page at a time, and no label is ever sent', async () => {
+  const calls: string[] = [], other = 'b'.repeat(40);
+  const page = (from: number, to: number): object[] => Array.from({ length: from - to + 1 }, (_, i) => ({ number: from - i, labels: (from - i) % 2 ? [{ name: 'bug' }] : [] }));
+  const answer: Fetch = async url => {
+    calls.push(url);
+    return Response.json(url.endsWith('page=1') ? page(150, 51) : [
+      { number: 50, labels: [{ name: 'a, b & c' }, { name: 'bug' }], merged_at: '2026-01-01T00:00:00Z', merge_commit_sha: HASH }, { number: 49, labels: [{ name: 'bug' }], merged_at: null, merge_commit_sha: other },
+      7, null, { number: 'x', labels: [{ name: 'no' }] }, { number: 48, labels: 'no' }, { number: 47, labels: [{ name: '' }, null, { name: 7 }], merge_commit_sha: '--all' },
+    ]);
+  };
+  const labels = await readLabels(answer, 'made-up', REPO);
+  assert.deepEqual(calls, [1, 2].map(n => `https://api.github.com/repos/octo/hello/pulls?state=all&per_page=100&page=${n}`));
+  assert.deepEqual([...labels.byName.keys()], ['bug', 'a, b & c']);
+  assert.equal(labels.byName.get('bug')?.pulls.size, 52);
+  assert.deepEqual(labels.byName.get('a, b & c'), { pulls: new Set([50]), commits: new Set([HASH]) });
+  assert.deepEqual([labels.byName.get('bug')?.commits, labels.more, labels.problem], [new Set([HASH]), false, undefined]);
+  assert.equal((await readLabels(async () => Response.json({ message: 'no list' }), 'made-up', REPO)).byName.size, 0);
+
+  let asked = 0;
+  const endless = await readLabels(async () => { asked++; return Response.json(page(100, 1)); }, 'made-up', REPO);
+  assert.deepEqual([asked, endless.more], [10, true]);
+});
+
+test('GitHub is left alone for as long as it asks, and labels read before that are kept', async () => {
+  const limited = (headers: Record<string, string>, status = 403): Fetch => async () => new Response('', { status, headers });
+  const until = async (fetch: Fetch): Promise<number | undefined> => readLabels(fetch, 'made-up', REPO).then(() => assert.fail(), (error: LookupFailed) => error.until);
+  const reset = Math.floor(Date.now() / 1000) + 900, near = (value: number | undefined, seconds: number): void => assert.ok(value && Math.abs(value - Date.now() - seconds * 1000) < 2000, String(value));
+  assert.equal(await until(limited({ 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) })), reset * 1000);
+  near(await until(limited({ 'retry-after': '30' }, 429)), 30);
+  near(await until(limited({}, 429)), 60);
+  near(await until(limited({ 'retry-after': 'soon' }, 429)), 60);
+  assert.equal(await until(limited({ 'x-ratelimit-remaining': '12', 'x-ratelimit-reset': String(reset) })), undefined);
+
+  let asked = 0;
+  const cut = await readLabels(async () => (++asked === 1 ? Response.json(Array.from({ length: 100 }, (_, i) => ({ number: i + 1, labels: [{ name: 'bug' }] }))) : new Response('', { status: 429, headers: { 'retry-after': '5' } })), 'made-up', REPO);
+  assert.deepEqual([asked, cut.read, cut.more, cut.byName.get('bug')?.pulls.size], [2, 100, true, 100]);
+  assert.match(cut.problem!.message, /asked again at \d\d:\d\d\.$/);
 });
 
 test('a lookup that is no longer needed is stopped', { timeout: 5000 }, async () => {
@@ -120,9 +159,18 @@ test('lines are split as Git does', () => {
 });
 
 test('the differing part of a line', () => {
-  assert.deepEqual(differingRange('const limit = 20;', 'const limit = 10;'), [14, 16]);
+  assert.deepEqual(differingRange('const limit = 200;', 'const limit = 10;'), [14, 17]);
   assert.deepEqual(differingRange('a b', 'a b c'), [3, 3]);
   assert.deepEqual(differingRange('aa', 'a a'), [0, 2]);
+});
+
+test('only the other versions are marked, never the base, and each change says which versions it is in', () => {
+  const lines = [['one two three', 'x', 'end'], ['one 2 three', 'x', 'end'], ['one two 3', 'x', 'end']];
+  const { rows, hunks } = compare(lines, 0, [[], [[1, 1], [2, 2]], [[1, 1], [2, 2]]]);
+  assert.deepEqual(rows[0].diff, [null, { range: [4, 5] }, { range: [8, 9] }]);
+  assert.deepEqual(hunks, [{ row: 0, length: 1, columns: [1, 2] }]);
+  // Whichever version is the base, its own column has nothing to mark.
+  assert.deepEqual(compare([['a', 'b', 'c'], ['a', 'B', 'c']], 1, [[[0, 0], [2, 2]], []]).rows[1].diff, [{ range: [0, 1] }, null]);
 });
 
 test('three versions line up against the base, with insertions sharing rows', async () => {
@@ -134,7 +182,7 @@ test('three versions line up against the base, with insertions sharing rows', as
   assert.deepEqual(rows.map(r => r.line), [[0, 0, 1], [1, 1, 2], [2, 2, 3], [3, 3, 0], [4, 4, 4], [0, 0, 5]]);
   assert.deepEqual(rows[2].diff, [null, { range: [0, 1] }, null]);
   assert.deepEqual(rows[3].diff, [null, null, { range: null }]);
-  assert.deepEqual(hunks, [{ row: 0, length: 1 }, { row: 2, length: 2 }, { row: 5, length: 1 }]);
+  assert.deepEqual(hunks, [{ row: 0, length: 1, columns: [2] }, { row: 2, length: 2, columns: [1, 2] }, { row: 5, length: 1, columns: [2] }]);
   assert.deepEqual(changed, [0, 1, 3]);
   assert.deepEqual(folds, []);
 });
@@ -150,6 +198,7 @@ test('every line of every version appears once and in order, for generated files
       assert.deepEqual(rows.flatMap(r => (r.line[column] ? [r.text[column]] : [])), file);
       assert.deepEqual(rows.flatMap(r => (r.line[column] ? [r.line[column]] : [])), file.map((_, i) => i + 1));
       rows.forEach(r => assert.equal(r.diff[column] === null, r.text[column] === r.text[base]));
+      rows.forEach(r => assert.equal(r.diff[base], null));
     });
   }
 });

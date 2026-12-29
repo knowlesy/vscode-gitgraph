@@ -27,3 +27,6 @@
 .plus { color: var(--plus); } .minus { color: var(--minus); }
 .tools { display: none; padding-right: 4px; }
 .file:hover .tools, .file:focus-within .tools { display: inline-flex; }
+.file.own { background: var(--vscode-list-inactiveSelectionBackground, var(--hover)); }
+.file.own .name { font-weight: 600; }
+.file.own .folder { color: inherit; }

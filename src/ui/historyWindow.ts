@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import { compare, Pairs, splitLines } from '../compare/align';
 import { fileAt, WORKING_TREE } from '../git/details';
 import { FileHistory, pathAt, readFileHistory } from '../git/fileHistory';
+import { Now, readNow } from '../git/fileNow';
 import { matchLines } from '../git/lineDiff';
 import { Cancelled, Git } from '../git/run';
 import { Lanes } from '../graph/lanes';
@@ -22,6 +23,21 @@ const REFRESH_MS = 400;
 
 /** A version that can't be shown side by side. The message completes "This version ...". */
 class Unreadable extends Error {}
+
+/** What the top row says. It is only there when the file differs from the last commit. */
+export const NOW: Record<Now, string> = {
+  new: 'New file, not committed yet', deleted: 'Deleted, not committed yet', unsaved: 'Now, with unsaved edits', changed: 'Now, with uncommitted changes',
+};
+
+interface Version { lines: string[]; /** Tells apart two versions that only end their lines differently. */ ends: string; /** The file isn't in this version. */ absent: boolean }
+
+const openDocument = (uri: vscode.Uri): vscode.TextDocument | undefined => vscode.workspace.textDocuments.find(document => document.uri.toString() === uri.toString());
+
+/** How a file on disk or in the editor differs from the last commit. */
+export async function fileNow(git: Git, file: string, uri: vscode.Uri): Promise<Now | undefined> {
+  const onDisk = await vscode.workspace.fs.stat(uri).then(() => true, () => false), document = openDocument(uri);
+  return readNow(git, file, { onDisk, unsaved: document?.isDirty ? document.getText() : undefined });
+}
 
 export class HistoryWindow {
   private readonly open = new Map<string, FileWindow>();
@@ -44,25 +60,34 @@ class FileWindow {
   private readonly subscriptions: vscode.Disposable[];
   private readonly git: Git;
   private history?: FileHistory;
-  private texts = new Map<string, Promise<string[]>>();
+  private now?: Now;
+  private texts = new Map<string, Promise<Version>>();
   private stop = new AbortController();
   private reads = 0;
   private timer?: NodeJS.Timeout;
+  /** The next refresh reads the versions too, and not only the file as it is now. */
+  private all = false;
   private shown?: Extract<HistoryMessage, { type: 'compare' }>;
+  /** The last comparison sent, so that a refresh that changes nothing leaves the page and what is selected in it alone. */
+  private sent = { id: 0, key: '' };
 
   constructor(extension: vscode.Uri, repositories: Repositories, private readonly uri: vscode.Uri, private readonly file: FileInRepository, onClose: () => void) {
     this.git = file.git;
     this.panel = openPage(extension, 'ggraph.history', {
-      id: 'history-app', title: `History: ${path.posix.basename(file.path)}`, scripts: ['common.js', 'lanes.js', 'history.js'], styles: ['common.css', 'history.css'],
+      id: 'history-app', title: `History: ${path.posix.basename(file.path)}`, scripts: ['common.js', 'lanes.js', 'map.js', 'select.js', 'history.js'], styles: ['common.css', 'history.css'],
     }, vscode.ViewColumn.Active);
     this.panel.webview.onDidReceiveMessage((value: unknown) => {
       const message = parseHistoryMessage(value);
       if (message) { this.receive(message).catch(error => this.fail(error)); }
     });
+    const edited = (document: vscode.TextDocument): void => { if (document.uri.toString() === uri.toString()) { this.soon(false); } };
     this.subscriptions = [
-      repositories.onDidChange(root => { if (root === this.git.root) { this.soon(() => this.send()); } }),
-      vscode.workspace.onDidChangeTextDocument(e => { if (e.document.uri.toString() === uri.toString()) { this.soon(() => this.edited()); } }),
-      onSettingsChange(() => this.soon(() => this.send())),
+      repositories.onDidChange(root => { if (root === this.git.root) { this.soon(true); } }),
+      repositories.onDidChangeFiles(root => { if (root === this.git.root) { this.soon(false); } }),
+      vscode.workspace.onDidChangeTextDocument(e => edited(e.document)),
+      vscode.workspace.onDidSaveTextDocument(edited),
+      vscode.workspace.onDidCloseTextDocument(edited),
+      onSettingsChange(() => this.soon(true)),
     ];
     this.panel.onDidDispose(() => {
       this.stop.abort();
@@ -75,9 +100,10 @@ class FileWindow {
   reveal(): void { this.panel.reveal(); }
   dispose(): void { this.panel.dispose(); }
 
-  private soon(run: () => Promise<void>): void {
+  private soon(all: boolean): void {
+    this.all ||= all;
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => run().catch(error => this.fail(error)), REFRESH_MS);
+    this.timer = setTimeout(() => (this.all ? this.send() : this.edited()).catch(error => this.fail(error)), REFRESH_MS);
   }
 
   private fail(error: unknown): void {
@@ -86,7 +112,7 @@ class FileWindow {
 
   private async receive(message: HistoryMessage): Promise<void> {
     if (message.type === 'ready') { return this.send(); }
-    if (message.type === 'compare') { this.shown = message; return this.compare(); }
+    if (message.type === 'compare') { this.shown = message; return this.compare(message.has); }
     if (message.type === 'diff') { return openDiff(this.git.root, await this.side(message.from), await this.side(message.to), { preview: true }); }
     const { version, path: file } = await this.side(message.version);
     await vscode.commands.executeCommand('vscode.open', revisionUri(this.git.root, version, file));
@@ -94,33 +120,38 @@ class FileWindow {
 
   /** Sends the list of versions. The page then asks for a comparison. */
   private async send(): Promise<void> {
-    const mine = ++this.reads, history = await readFileHistory(this.git, this.file.path, MAX_COMMITS), lanes = new Lanes();
-    const onDisk = await vscode.workspace.fs.stat(this.uri).then(() => true, () => false);
+    const mine = ++this.reads, lanes = new Lanes();
+    this.all = false;
+    const [history, state] = await Promise.all([readFileHistory(this.git, this.file.path, MAX_COMMITS), fileNow(this.git, this.file.path, this.uri)]);
     if (mine !== this.reads) { return; }
     this.history = history;
-    const now = onDisk ? [{ hash: WORKING_TREE, parents: history.commits.slice(0, 1).map(c => c.hash), author: '', email: '', date: 0, subject: 'Now, with unsaved edits' }] : [];
+    this.now = state;
+    const now = state ? [{ hash: WORKING_TREE, parents: history.commits.slice(0, 1).map(c => c.hash), author: '', email: '', date: 0, subject: NOW[state] }] : [];
     const rows = [...now, ...history.commits].map(commit => ({
       ...commit, when: commit.date ? settings.date(commit.date) : '', stamp: commit.date ? stamp(commit.date) : '', kind: commit.hash === WORKING_TREE ? 'changes' : 'commit', ...lanes.place(commit.hash, commit.parents),
     }));
     void this.panel.webview.postMessage({
-      type: 'versions', name: this.file.path, rows, limit: history.capped ? MAX_COMMITS : 0,
+      type: 'versions', name: this.file.path, rows, limit: history.capped ? MAX_COMMITS : 0, commits: history.commits.length,
     });
   }
 
+  /** The file changed, but not its commits. The top row can appear, go, or need other words. */
   private async edited(): Promise<void> {
-    this.texts.delete(WORKING_TREE);
-    if (this.shown?.versions.includes(WORKING_TREE)) { await this.compare(); }
+    const mine = this.reads, now = await fileNow(this.git, this.file.path, this.uri);
+    if (mine !== this.reads) { return; }
+    if (now !== this.now) { return this.send(); }
+    if (this.shown?.versions.includes(WORKING_TREE)) { await this.compare(this.sent.id); }
   }
 
   /** A version and the file's path in it. The version is undefined if the file isn't there. */
   private async side(version: string): Promise<Side> {
-    if (version === WORKING_TREE) { return { version, path: this.file.path }; }
+    if (version === WORKING_TREE) { return { version: this.now === 'deleted' ? undefined : version, path: this.file.path }; }
     const commit = this.history?.commits.find(c => c.hash === version);
     const file = commit && this.history && await pathAt(this.git, this.history, commit);
     return { version: file === undefined ? undefined : version, path: file ?? this.file.path };
   }
 
-  private lines(version: string): Promise<string[]> {
+  private lines(version: string): Promise<Version> {
     let lines = this.texts.get(version);
     if (!lines) {
       lines = this.read(version);
@@ -131,21 +162,22 @@ class FileWindow {
     return lines;
   }
 
-  private async read(version: string): Promise<string[]> {
+  private async read(version: string): Promise<Version> {
     const { version: found, path: file } = await this.side(version);
     let text: string;
     if (found === WORKING_TREE) {
-      const open = vscode.workspace.textDocuments.find(document => document.uri.toString() === this.uri.toString());
+      const open = openDocument(this.uri);
       text = open ? open.getText() : decode(await vscode.workspace.fs.readFile(this.uri));
     } else {
       text = found === undefined ? '' : decode(await fileAt(this.git, found, file));
     }
     const lines = splitLines(text);
     if (lines.length > MAX_LINES) { throw new Unreadable(`has more than ${MAX_LINES.toLocaleString('en')} lines`); }
-    return lines;
+    return { lines, ends: `${text.split('\r\n').length} ${text.endsWith('\n')}`, absent: found === undefined };
   }
 
-  private async compare(): Promise<void> {
+  /** `has` is the comparison that the page already shows. */
+  private async compare(has?: number): Promise<void> {
     if (!this.shown) { return; }
     this.stop.abort();
     const { signal } = this.stop = new AbortController(), { versions, base } = this.shown;
@@ -154,11 +186,16 @@ class FileWindow {
     const files = await Promise.all(versions.map(version => this.lines(version).catch((error: Error) => error)));
     const problems = files.map(file => (file instanceof Error ? (file instanceof Unreadable ? file.message : `couldn't be read: ${file.message}`) : null));
     if (signal.aborted) { return; }
-    if (problems.some(Boolean)) { void this.panel.webview.postMessage({ type: 'comparison', versions, base, problems }); return; }
-    const texts = files as string[][], at = versions.indexOf(base);
+    if (problems.some(Boolean)) { this.sent.key = ''; void this.panel.webview.postMessage({ type: 'comparison', versions, base, problems }); return; }
+    const read = files as Version[], texts = read.map(file => file.lines), at = versions.indexOf(base);
+    const key = JSON.stringify([versions, base, versions.includes(WORKING_TREE) && read[versions.indexOf(WORKING_TREE)]]);
+    if (has === this.sent.id && key === this.sent.key) { return; }
     const pairs = await Promise.all(texts.map((lines, i): Promise<Pairs> | Pairs => (i === at ? [] : matchLines(this.git, texts[at], lines, signal))));
     if (signal.aborted) { return; }
-    void this.panel.webview.postMessage({ type: 'comparison', versions, base, comparison: compare(texts, at, pairs) });
+    this.sent = { id: this.sent.id + 1, key };
+    void this.panel.webview.postMessage({
+      type: 'comparison', id: this.sent.id, versions, base, comparison: compare(texts, at, pairs), absent: read.map(file => file.absent), otherEnds: read.map(file => !file.absent && file.ends !== read[at].ends),
+    });
   }
 }
 

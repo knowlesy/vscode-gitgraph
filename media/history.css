@@ -1,4 +1,7 @@
-/* A to D each have a colour, which only says which version a column is. */
+/* A to D each have a colour, which only says which version a column is. The strengths keep all text at 4.5:1 or more. */
+body { --tint: 20%; --mark: 45%; --strong: #000000; --dim: color-mix(in srgb, var(--vscode-editor-foreground) 72%, var(--vscode-editor-background)); }
+body.vscode-dark { --mark: 40%; }
+body.vscode-dark, body.vscode-high-contrast:not(.vscode-high-contrast-light) { --strong: #ffffff; }
 .l0 { --file: var(--c3); } .l1 { --file: var(--c0); } .l2 { --file: var(--c1); } .l3 { --file: var(--c2); }
 #history-app { display: flex; flex-direction: column; height: 100%; }
 #head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--raised); }
@@ -27,15 +30,28 @@ h1 { min-width: 0; margin: 0 auto 0 0; overflow: hidden; text-overflow: ellipsis
 .headings { position: sticky; top: 0; z-index: 2; font: var(--vscode-font-size) / 1.4 var(--vscode-font-family); }
 .heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; min-height: 50px; padding: 6px 10px; border-right: 1px solid var(--edge); border-bottom: 1px solid var(--edge); background: var(--raised); }
 .heading .words { min-width: 80px; }
-.heading.base { background: color-mix(in srgb, var(--file) 18%, var(--raised)); }
+.heading.base { background: color-mix(in srgb, var(--file) 20%, var(--raised)); }
 .cell { display: flex; min-width: 0; min-height: 1.6em; padding: 1px 10px 1px 0; border-right: 1px solid var(--edge); color: var(--vscode-editor-foreground); }
 .line { flex: none; width: 6.5ch; padding-right: 1ch; text-align: right; color: var(--vscode-editorLineNumber-foreground); user-select: none; }
 .sign { flex: none; width: 2ch; color: var(--file); font-weight: 700; user-select: none; }
-.text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
-.changed, .added { box-shadow: inset 3px 0 0 var(--file); }
-.added { background: color-mix(in srgb, var(--file) 18%, transparent); }
-mark { border-radius: 2px; background: color-mix(in srgb, var(--file) 32%, transparent); color: inherit; }
-.missing { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--vscode-editor-foreground) 11%, transparent) 0 5px, transparent 5px 10px); }
+.text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.same .text { color: var(--dim); }
+.changed, .added { background: color-mix(in srgb, var(--file) var(--tint), transparent); box-shadow: inset 3px 0 0 var(--file); }
+.changed > .line, .added > .line, .changed > .sign, .added > .sign, .missing > .sign { color: inherit; }
+mark { border-radius: 2px; background: color-mix(in srgb, var(--file) var(--mark), transparent); color: var(--strong); }
+.missing { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--vscode-editor-foreground) 12%, transparent) 0 5px, transparent 5px 10px); }
+.missing > .text { flex: none; }
+.none { font-family: var(--vscode-font-family); }
+
+/* Only the version last clicked in can be selected, so a selection can't run into the others. */
+#history-app { user-select: none; }
+#grid[data-side="0"] .l0 > .text, #grid[data-side="1"] .l1 > .text, #grid[data-side="2"] .l2 > .text, #grid[data-side="3"] .l3 > .text { user-select: text; cursor: text; }
+.text::selection, .text *::selection { background: var(--vscode-editor-selectionBackground, Highlight); color: var(--vscode-editor-selectionForeground, var(--strong)); }
+
+#map { position: relative; flex: none; width: 40px; border-left: 1px solid var(--edge); background: var(--raised); cursor: pointer; }
+#map i { position: absolute; width: 7px; border-radius: 1px; background: var(--file); }
+.lane0 { left: 5px; } .lane1 { left: 16px; } .lane2 { left: 27px; }
+#map b { position: absolute; left: 0; right: 0; border: 1px solid var(--soft); background: var(--vscode-toolbar-hoverBackground, #8883); pointer-events: none; }
 .fold { display: block; width: 100%; padding: 4px 12px; border: 0; border-block: 1px solid var(--edge); background: var(--raised); color: var(--soft); text-align: left; }
 .fold:hover { color: var(--vscode-foreground); }
 .problem { padding: 24px; }
@@ -45,4 +61,5 @@ footer span { margin-right: 8px; }
 kbd { padding: 0 5px; border: 1px solid var(--edge); border-radius: 3px; font: 0.95em var(--mono); }
 @media (max-width: 760px) { #versions { width: 200px; } }
 .vscode-high-contrast mark { outline: 1px solid var(--file); }
+.vscode-high-contrast .added { outline: 1px dashed var(--file); outline-offset: -1px; }
 .vscode-high-contrast .version.picked { outline: 1px solid var(--vscode-contrastActiveBorder); outline-offset: -1px; }

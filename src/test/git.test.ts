@@ -1,8 +1,10 @@
 import { strict as assert } from 'node:assert';
+import { chmodSync, unlinkSync } from 'node:fs';
 import { test } from 'node:test';
 import { blame } from '../git/blame';
 import { changedFiles, fileAt, readCommit, WORKING_TREE } from '../git/details';
 import { pathAt, readFileHistory } from '../git/fileHistory';
+import { readNow } from '../git/fileNow';
 import { matchLines, parseChanges, sharedLines } from '../git/lineDiff';
 import { Commit, commitReader, readLog } from '../git/log';
 import { isHash, isRepoPath, nameProblem } from '../git/names';
@@ -193,6 +195,52 @@ test('file history leaves out an unrelated file that later took the old name', a
   const { commits } = await readFileHistory(repo.git, 'new.txt', 100);
   assert.deepEqual(commits.map(c => c.hash), [last, renamed, start]);
   assert.deepEqual(commits[0].parents, [renamed]);
+});
+
+test('the file as it is now: same, unsaved, saved, new, deleted and made again', async () => {
+  const repo = new TestRepo(), saved = { onDisk: true }, gone = { onDisk: false };
+  repo.write('a.txt', 'one\n');
+  assert.equal(await readNow(repo.git, 'a.txt', saved), 'new');
+  assert.equal(await readNow(repo.git, 'none.txt', gone), undefined);
+  assert.deepEqual(await readFileHistory(repo.git, 'a.txt', 10), { commits: [], names: ['a.txt'], capped: false });
+  repo.commit('one', 'a.txt', 'one\n');
+  assert.equal(await readNow(repo.git, 'a.txt', saved), undefined);
+  assert.equal(await readNow(repo.git, 'a.txt', { onDisk: true, unsaved: 'two\n' }), 'unsaved');
+  assert.equal(await readNow(repo.git, 'a.txt', { onDisk: true, unsaved: 'one\n' }), undefined);
+  repo.write('a.txt', 'two\n');
+  assert.equal(await readNow(repo.git, 'a.txt', saved), 'changed');
+  repo.run('add', 'a.txt');
+  assert.equal(await readNow(repo.git, 'a.txt', saved), 'changed');
+  // The editor holds what was committed, although the file on disk and the index don't.
+  assert.equal(await readNow(repo.git, 'a.txt', { onDisk: true, unsaved: 'one\n' }), undefined);
+  repo.write('a.txt', 'one\n');
+  assert.equal(await readNow(repo.git, 'a.txt', saved), undefined);
+  repo.run('add', 'a.txt');
+  repo.run('rm', '-q', '--cached', 'a.txt');
+  assert.equal(await readNow(repo.git, 'a.txt', saved), undefined);
+  repo.run('reset', '-q');
+  chmodSync(`${repo.root}/a.txt`, 0o755);
+  assert.equal(await readNow(repo.git, 'a.txt', saved), undefined);
+  // Line endings that Git converts aren't a difference. Others are.
+  repo.write('a.txt', 'one\r\n');
+  assert.equal(await readNow(repo.git, 'a.txt', saved), 'changed');
+  repo.run('config', 'core.autocrlf', 'true');
+  assert.equal(await readNow(repo.git, 'a.txt', saved), undefined);
+  assert.equal(await readNow(repo.git, 'a.txt', { onDisk: true, unsaved: 'one\r\n' }), undefined);
+  unlinkSync(`${repo.root}/a.txt`);
+  assert.equal(await readNow(repo.git, 'a.txt', gone), 'deleted');
+  repo.run('commit', '-qam', 'gone');
+  assert.equal(await readNow(repo.git, 'a.txt', gone), undefined);
+  repo.write('a.txt', 'again\n');
+  assert.equal(await readNow(repo.git, 'a.txt', saved), 'new');
+  for (const name of ODD) { repo.write(name, 'x'); }
+  repo.commit('odd');
+  for (const name of ODD) {
+    assert.equal(await readNow(repo.git, name, saved), undefined, name);
+    assert.equal(await readNow(repo.git, name, { onDisk: true, unsaved: 'y' }), 'unsaved', name);
+    repo.write(name, 'z');
+    assert.equal(await readNow(repo.git, name, saved), 'changed', name);
+  }
 });
 
 test('line matching: hunk headers, and every pair really is the same line', async () => {

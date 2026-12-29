@@ -12,7 +12,7 @@ import { HistoryWindow } from './ui/historyWindow';
 import { targetOf } from './ui/pick';
 import { Repositories } from './ui/repositories';
 import { openDiff, Revisions } from './ui/revisions';
-import { setLineNote, settings } from './ui/settings';
+import { onSettingsChange, setLineNote, settings } from './ui/settings';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const repositories = new Repositories(), cache = new BlameCache(repositories);
@@ -25,9 +25,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   async function lineOf(argument: unknown): Promise<LineTarget | undefined> {
     const { root, hash } = targetOf(argument);
     if (root && hash) {
-      const { path, line, previous } = argument as LineTarget;
+      const { path, file, line, previous } = argument as LineTarget;
       const before = previous && isHash(previous.hash) && isRepoPath(previous.path) ? previous : undefined;
-      return isRepoPath(path) && Number.isSafeInteger(line) ? { root, hash, path, line, previous: before } : undefined;
+      return isRepoPath(path) && isRepoPath(file) && Number.isSafeInteger(line) ? { root, hash, path, file, line, previous: before } : undefined;
     }
     const editor = vscode.window.activeTextEditor;
     const blamed = editor && await cache.at(editor.document, editor.selection.active.line);
@@ -48,11 +48,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(
     repositories, history, graph, commit, new Revisions(repositories).register(), new BlameView(cache, repositories), { dispose: () => cache.clear() },
     ...registerActions(repositories, () => graph.current),
-    command('showGraph', argument => graph.open(repositories.byRoot((argument as { rootUri?: vscode.Uri } | undefined)?.rootUri?.fsPath))),
+    command('showGraph', () => graph.open()),
+    command('showFolderGraph', uri => graph.openFolder(uri instanceof vscode.Uri ? uri : undefined)),
+    command('showParentFolderGraph', () => graph.openParentFolder()),
     command('showFileHistory', uri => showHistory(uri as vscode.Uri | undefined)),
+    command('showFileGraph', uri => graph.openFile(uri instanceof vscode.Uri ? uri : undefined)),
     command('toggleLineNote', () => setLineNote(!settings.lineNote())),
     command('openCommit', forLine(({ root, hash }) => { const git = repositories.byRoot(root); if (git) { commit.show(git, hash); } })),
-    command('showInGraph', forLine(({ root, hash }) => graph.open(repositories.byRoot(root), hash, false))),
+    command('showInGraph', forLine(({ root, hash, file }) => graph.open(repositories.byRoot(root), { hash, file, details: false }))),
     command('openChange', forLine(({ root, hash, path, line, previous }) => {
       const at = new vscode.Position(Math.max(0, line - 1), 0);
       return openDiff(root, { version: previous?.hash, path: previous?.path ?? path }, { version: hash, path }, { preview: true, selection: new vscode.Range(at, at) });
@@ -67,5 +70,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     command('copyHash', argument => { const { hash } = targetOf(argument); return hash && vscode.env.clipboard.writeText(hash); }),
     command('copyName', argument => { const { name } = targetOf(argument); return name && vscode.env.clipboard.writeText(name); }),
   );
+  const item = vscode.window.createStatusBarItem('ggraph.graph', vscode.StatusBarAlignment.Left, 0);
+  Object.assign(item, { name: 'G Graph', text: '$(git-merge) Graph', tooltip: 'Show the graph of the whole repository', command: 'ggraph.showGraph' });
+  const showItem = (): void => { if (settings.statusBar() && repositories.roots.length) { item.show(); } else { item.hide(); } };
+  context.subscriptions.push(item, repositories.onDidChange(showItem), onSettingsChange(showItem));
   await repositories.start();
+  showItem();
 }

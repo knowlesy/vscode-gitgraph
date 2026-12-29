@@ -12,10 +12,11 @@ function createDetails(target, actions = {}) {
   const counts = f => f.added === undefined ? (f.untracked ? [] : [el('span', { class: 'plus', text: 'binary' })])
     : [el('span', { class: 'plus', text: `+${f.added}` }), el('span', { class: 'minus', text: `−${f.removed}` })];
 
-  function fileRow(f) {
+  /** `own` is a file that the graph is about. */
+  function fileRow(f, own) {
     const cut = f.path.lastIndexOf('/') + 1, status = f.untracked ? 'New, not in Git yet' : STATUS[f.status] ?? f.status;
     const title = `${status}: ${f.oldPath ? `${f.oldPath} → ` : ''}${f.path}`;
-    return el('li', { class: 'file' },
+    return el('li', { class: `file${own ? ' own' : ''}` },
       el('button', { type: 'button', class: 'main', title, 'aria-label': `${title}. Show the change`, on: { click: file('diff', f.path) } },
         el('span', { class: `status s${f.status}`, 'aria-hidden': 'true', text: f.untracked ? '?' : f.status }),
         el('span', { class: 'name', text: f.path.slice(cut) }), el('span', { class: 'folder', text: f.path.slice(0, cut).replace(/\/$/, '') }),
@@ -64,13 +65,13 @@ function createDetails(target, actions = {}) {
       body && el('p', { class: 'message', text: body }),
       commit && el('div', { class: 'buttons' },
         button('copy', 'Copy Message', link('message')), view.gitHub && button('open', 'Open on GitHub', link('commit'))),
-      view.kind === 'changes' && actions.command && el('div', { class: 'buttons' },
+      view.kind === 'changes' && !view.names && !view.folder && actions.command && el('div', { class: 'buttons' },
         button('stash', 'Stash...', actions.command('stash')), button(null, 'Discard...', actions.command('discardChanges')), button(null, 'Delete Untracked...', actions.command('cleanFiles'))),
       pullBox,
       el('h3', {}, el('span', { text: count(files.length + view.moreFiles, 'changed file') }), el('span', { class: 'counts' },
         el('span', { class: 'plus', text: `+${sum('added').toLocaleString('en')}` }), el('span', { class: 'minus', text: `−${sum('removed').toLocaleString('en')}` }))),
       view.against && el('p', { class: 'soft', text: `Compared with ${view.against}.` }),
-      el('ul', { class: 'files' }, ...files.map(fileRow)),
+      el('ul', { class: 'files' }, ...files.map(f => fileRow(f, view.names?.includes(f.path) || (view.folder !== undefined && f.path.startsWith(`${view.folder}/`))))),
       view.moreFiles > 0 && el('p', { class: 'soft', text: `${count(view.moreFiles, 'more file')} not listed.` }),
     ].filter(Boolean));
     target.scrollTop = 0;

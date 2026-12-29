@@ -49,15 +49,33 @@
     "commands": [
       {
         "command": "ggraph.showGraph",
-        "title": "Show Graph",
+        "title": "Show Repository Graph",
         "category": "G Graph",
         "icon": "$(git-merge)"
       },
       {
         "command": "ggraph.showFileHistory",
-        "title": "Show File History",
+        "title": "Show File History Compare",
         "category": "G Graph",
         "icon": "$(history)"
+      },
+      {
+        "command": "ggraph.showFolderGraph",
+        "title": "Show Folder Graph",
+        "category": "G Graph",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "ggraph.showParentFolderGraph",
+        "title": "Show Parent Folder Graph",
+        "category": "G Graph",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "ggraph.showFileGraph",
+        "title": "Show File Graph",
+        "category": "G Graph",
+        "icon": "$(git-merge)"
       },
       {
         "command": "ggraph.openCommit",
@@ -71,7 +89,7 @@
       },
       {
         "command": "ggraph.showInGraph",
-        "title": "Show This Line in the Graph",
+        "title": "Show This Line's File in the Graph",
         "category": "G Graph"
       },
       {
@@ -428,18 +446,16 @@
           "group": "4_change@2"
         }
       ],
-      "scm/title": [
-        {
-          "command": "ggraph.showGraph",
-          "when": "scmProvider == git",
-          "group": "navigation@90"
-        }
-      ],
       "editor/title/context": [
         {
           "command": "ggraph.showFileHistory",
           "when": "resourceScheme == file && gitOpenRepositoryCount != 0",
           "group": "3_ggraph@1"
+        },
+        {
+          "command": "ggraph.showFileGraph",
+          "when": "resourceScheme == file && gitOpenRepositoryCount != 0",
+          "group": "3_ggraph@2"
         }
       ],
       "explorer/context": [
@@ -447,6 +463,16 @@
           "command": "ggraph.showFileHistory",
           "when": "resourceScheme == file && !explorerResourceIsFolder && gitOpenRepositoryCount != 0",
           "group": "3_compare@45"
+        },
+        {
+          "command": "ggraph.showFileGraph",
+          "when": "resourceScheme == file && !explorerResourceIsFolder && gitOpenRepositoryCount != 0",
+          "group": "3_compare@46"
+        },
+        {
+          "command": "ggraph.showFolderGraph",
+          "when": "resourceScheme == file && explorerResourceIsFolder && gitOpenRepositoryCount != 0",
+          "group": "3_compare@46"
         }
       ],
       "commandPalette": [
@@ -461,191 +487,222 @@
         {
           "command": "ggraph.copyName",
           "when": "false"
+        },
+        {
+          "command": "ggraph.showInGraph",
+          "when": "false"
         }
       ]
     },
-    "configuration": {
-      "title": "G Graph",
-      "properties": {
-        "ggraph.blame.lineNote": {
-          "type": "boolean",
-          "default": true,
-          "description": "Show a quiet note at the end of the current line, saying who last changed it.",
-          "order": 1
-        },
-        "ggraph.blame.lineNoteShows": {
-          "type": "object",
-          "markdownDescription": "What the note at the end of the line shows.",
-          "additionalProperties": false,
-          "default": {
-            "author": true,
-            "date": true,
-            "message": true,
-            "pullRequest": false
+    "configuration": [
+      {
+        "title": "General",
+        "order": 1,
+        "properties": {
+          "ggraph.dateFormat": {
+            "type": "string",
+            "enum": [
+              "relative",
+              "absolute"
+            ],
+            "default": "relative",
+            "enumDescriptions": [
+              "For example \"3 months ago\"",
+              "For example \"2026-01-31 14:05\""
+            ],
+            "description": "How dates are written.",
+            "order": 1
+          }
+        }
+      },
+      {
+        "title": "Line Blame",
+        "order": 2,
+        "properties": {
+          "ggraph.blame.lineNote": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show a quiet note at the end of the current line, saying who last changed it.",
+            "order": 1
           },
-          "properties": {
-            "author": {
-              "type": "boolean",
-              "default": true,
-              "description": "Who wrote it"
+          "ggraph.blame.lineNoteShows": {
+            "type": "object",
+            "markdownDescription": "What the note at the end of the line shows.",
+            "additionalProperties": false,
+            "default": {
+              "author": true,
+              "date": true,
+              "message": true,
+              "pullRequest": false
             },
-            "date": {
-              "type": "boolean",
-              "default": true,
-              "description": "When"
+            "properties": {
+              "author": {
+                "type": "boolean",
+                "default": true,
+                "description": "Who wrote it"
+              },
+              "date": {
+                "type": "boolean",
+                "default": true,
+                "description": "When"
+              },
+              "message": {
+                "type": "boolean",
+                "default": true,
+                "description": "The first line of the commit message"
+              },
+              "pullRequest": {
+                "type": "boolean",
+                "default": false,
+                "description": "The pull request number, if the message has one"
+              }
             },
-            "message": {
-              "type": "boolean",
-              "default": true,
-              "description": "The first line of the commit message"
-            },
-            "pullRequest": {
-              "type": "boolean",
-              "default": false,
-              "description": "The pull request number, if the message has one"
-            }
+            "order": 2
           },
-          "order": 2
-        },
-        "ggraph.blame.hover": {
-          "type": "string",
-          "enum": [
-            "anywhere",
-            "note",
-            "off"
-          ],
-          "default": "anywhere",
-          "enumDescriptions": [
-            "Anywhere on a line",
-            "Only past the end of a line, where the note is",
-            "Never"
-          ],
-          "description": "Where to point to see the full story of a line.",
-          "order": 3
-        },
-        "ggraph.blame.hoverShows": {
-          "type": "object",
-          "markdownDescription": "What the hover shows.",
-          "additionalProperties": false,
-          "default": {
-            "commit": true,
-            "author": true,
-            "date": true,
-            "message": true,
-            "pullRequest": true,
-            "links": true
+          "ggraph.blame.hover": {
+            "type": "string",
+            "enum": [
+              "anywhere",
+              "note",
+              "off"
+            ],
+            "default": "anywhere",
+            "enumDescriptions": [
+              "Anywhere on a line",
+              "Only past the end of a line, where the note is",
+              "Never"
+            ],
+            "description": "Where to point to see the full story of a line.",
+            "order": 3
           },
-          "properties": {
-            "commit": {
-              "type": "boolean",
-              "default": true,
-              "description": "The commit's short hash"
+          "ggraph.blame.hoverShows": {
+            "type": "object",
+            "markdownDescription": "What the hover shows.",
+            "additionalProperties": false,
+            "default": {
+              "commit": true,
+              "author": true,
+              "date": true,
+              "message": true,
+              "pullRequest": true,
+              "links": true
             },
-            "author": {
-              "type": "boolean",
-              "default": true,
-              "description": "Who wrote it"
+            "properties": {
+              "commit": {
+                "type": "boolean",
+                "default": true,
+                "description": "The commit's short hash"
+              },
+              "author": {
+                "type": "boolean",
+                "default": true,
+                "description": "Who wrote it"
+              },
+              "date": {
+                "type": "boolean",
+                "default": true,
+                "description": "When"
+              },
+              "message": {
+                "type": "boolean",
+                "default": true,
+                "description": "The first line of the commit message"
+              },
+              "pullRequest": {
+                "type": "boolean",
+                "default": true,
+                "description": "The pull request number, if the message has one"
+              },
+              "links": {
+                "type": "boolean",
+                "default": true,
+                "description": "Links to the details, the change and the graph"
+              }
             },
-            "date": {
-              "type": "boolean",
-              "default": true,
-              "description": "When"
-            },
-            "message": {
-              "type": "boolean",
-              "default": true,
-              "description": "The first line of the commit message"
-            },
-            "pullRequest": {
-              "type": "boolean",
-              "default": true,
-              "description": "The pull request number, if the message has one"
-            },
-            "links": {
-              "type": "boolean",
-              "default": true,
-              "description": "Links to the details, the change and the graph"
-            }
+            "order": 4
+          }
+        }
+      },
+      {
+        "title": "Graph",
+        "order": 3,
+        "properties": {
+          "ggraph.graph.order": {
+            "type": "string",
+            "enum": [
+              "date",
+              "topology"
+            ],
+            "default": "date",
+            "enumDescriptions": [
+              "Newest first",
+              "Each branch's commits together"
+            ],
+            "description": "The order of commits in the graph. A commit is always above its parents.",
+            "order": 1
           },
-          "order": 4
-        },
-        "ggraph.dateFormat": {
-          "type": "string",
-          "enum": [
-            "relative",
-            "absolute"
-          ],
-          "default": "relative",
-          "enumDescriptions": [
-            "For example \"3 months ago\"",
-            "For example \"2026-01-31 14:05\""
-          ],
-          "description": "How dates are written.",
-          "order": 5
-        },
-        "ggraph.graph.order": {
-          "type": "string",
-          "enum": [
-            "date",
-            "topology"
-          ],
-          "default": "date",
-          "enumDescriptions": [
-            "Newest first",
-            "Each branch's commits together"
-          ],
-          "description": "The order of commits in the graph. A commit is always above its parents.",
-          "order": 6
-        },
-        "ggraph.graph.shows": {
-          "type": "object",
-          "markdownDescription": "What the graph shows besides local branches.",
-          "additionalProperties": false,
-          "default": {
-            "remoteBranches": true,
-            "tags": true,
-            "stashes": true,
-            "uncommittedChanges": true
+          "ggraph.graph.shows": {
+            "type": "object",
+            "markdownDescription": "What the graph shows besides local branches.",
+            "additionalProperties": false,
+            "default": {
+              "remoteBranches": true,
+              "tags": true,
+              "stashes": true,
+              "uncommittedChanges": true
+            },
+            "properties": {
+              "remoteBranches": {
+                "type": "boolean",
+                "default": true,
+                "description": "Remote branches"
+              },
+              "tags": {
+                "type": "boolean",
+                "default": true,
+                "description": "Tags"
+              },
+              "stashes": {
+                "type": "boolean",
+                "default": true,
+                "description": "Stashes"
+              },
+              "uncommittedChanges": {
+                "type": "boolean",
+                "default": true,
+                "description": "Uncommitted changes, as the top row"
+              }
+            },
+            "order": 2
           },
-          "properties": {
-            "remoteBranches": {
-              "type": "boolean",
-              "default": true,
-              "description": "Remote branches"
-            },
-            "tags": {
-              "type": "boolean",
-              "default": true,
-              "description": "Tags"
-            },
-            "stashes": {
-              "type": "boolean",
-              "default": true,
-              "description": "Stashes"
-            },
-            "uncommittedChanges": {
-              "type": "boolean",
-              "default": true,
-              "description": "Uncommitted changes, as the top row"
-            }
+          "ggraph.statusBar": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show a button in the status bar that opens the graph of the whole repository.",
+            "order": 3
+          }
+        }
+      },
+      {
+        "title": "Remotes and GitHub",
+        "order": 4,
+        "properties": {
+          "ggraph.fetch.prune": {
+            "type": "boolean",
+            "default": false,
+            "description": "When fetching, also remove remote branches from the graph that no longer exist on the remote.",
+            "order": 1
           },
-          "order": 7
-        },
-        "ggraph.fetch.prune": {
-          "type": "boolean",
-          "default": false,
-          "description": "When fetching, also remove remote branches from the graph that no longer exist on the remote.",
-          "order": 8
-        },
-        "ggraph.github.lookup": {
-          "type": "boolean",
-          "default": false,
-          "scope": "application",
-          "markdownDescription": "Look up pull requests on GitHub, to show their title, state, author, description and files with a commit's details. Uses VS Code's GitHub sign-in, and asks before signing in. Sends only the repository's name and the commit or pull request number, and only to `api.github.com`. Off means no network use at all, apart from fetch, pull and push.",
-          "order": 9
+          "ggraph.github.lookup": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "markdownDescription": "Look up pull requests on GitHub, to show their title, state, author, description and files with a commit's details, and to filter the graph by their labels and list them as open, draft, merged or closed. Uses VS Code's GitHub sign-in, and asks before signing in. Sends only the repository's name, and a commit, pull request or page number, and only to `api.github.com`. Off means no network use at all, apart from fetch, pull and push.",
+            "order": 2
+          }
         }
       }
-    }
+    ]
   },
   "scripts": {
     "clean": "node -e \"fs.rmSync('out', { recursive: true, force: true })\"",

@@ -14,7 +14,11 @@
 
   // --- The parts of the page ---
   const repository = button('down', 'Repository', () => host.postMessage({ type: 'pickRepository' }));
-  const branches = button('branch', 'All branches', () => host.postMessage({ type: 'pickBranches' }), { title: 'Choose which branches to show' });
+  const filters = createFilters((chosen, turn) => host.postMessage({ type: 'filter', filters: chosen, turn }));
+  const scopeName = el('strong'), scopeIcon = el('span', { class: 'kind' });
+  const up = button('up', 'Up', () => host.postMessage({ type: 'up', hash: state.selected ?? undefined }), { hidden: true });
+  const scope = el('div', { id: 'scope', role: 'status', hidden: true }, scopeIcon, el('span', {}, el('span', { text: 'Only commits that changed ' }), scopeName),
+    up, button('branch', 'Show Whole Repository', () => host.postMessage({ type: 'wholeRepository', hash: state.selected ?? undefined })));
   const search = el('input', { type: 'search', id: 'search', placeholder: 'Search message, author or hash', 'aria-label': 'Search message, author or hash', maxlength: 200, value: state.query });
   const result = el('span', { class: 'soft', role: 'status' });
   const steps = el('span', { class: 'group', hidden: true }, button('up', 'Previous match', () => step(-1), { quiet: true }), button('down', 'Next match', () => step(1), { quiet: true }));
@@ -26,14 +30,16 @@
   const lines = svg('svg', { class: 'lines', 'aria-hidden': 'true' });
   const canvas = el('div', { id: 'canvas', role: 'presentation' });
   const list = el('div', { id: 'list', role: 'listbox', tabindex: 0, 'aria-label': 'Commits, newest first' }, canvas);
-  const empty = el('p', { id: 'empty', class: 'soft', text: 'Reading the repository…' });
+  const emptyText = el('p', { class: 'soft', text: 'Reading the repository…' });
+  const clear = button('close', 'Clear All Filters', () => filters.clear(), { hidden: true });
+  const empty = el('div', { id: 'empty' }, emptyText, clear);
   const side = el('aside', { id: 'side', class: 'details', 'aria-label': 'Details', hidden: true });
   const foot = el('span', { role: 'status' });
   const details = createDetails(side, { close: closeDetails, goTo: hash => host.postMessage({ type: 'reveal', hash }), context: refContext, command });
   canvas.append(lines);
   app.append(
-    el('header', { id: 'head' }, repository, branches, el('span', { class: 'group search' }, search, result, steps), place,
-      el('span', { class: 'group', role: 'group', 'aria-label': 'Remote' }, ...remote), button('refresh', 'Refresh', () => host.postMessage({ type: 'refresh' }), { quiet: true })),
+    el('header', { id: 'head' }, repository, el('span', { class: 'group search' }, search, result, steps), place,
+      el('span', { class: 'group', role: 'group', 'aria-label': 'Remote' }, ...remote), button('refresh', 'Refresh', () => host.postMessage({ type: 'refresh' }), { quiet: true }), filters.node, scope),
     banner, problem,
     el('div', { id: 'body' }, el('div', { id: 'main' }, list, empty), side),
     el('footer', {}, foot, el('span', { class: 'keys' }, ...[['↑ ↓', 'move'], ['Enter', 'details'], ['Space', 'mark to compare'], ['M', 'menu'], ['/', 'search']]
@@ -41,6 +47,8 @@
 
   // --- Rows ---
   const root = () => info?.root;
+  /** The file or folder that the graph is of, as it is written on the page. A folder ends with a slash. */
+  const only = () => info.file ?? (info.folder && `${info.folder}/`);
   function refContext(ref) {
     const known = rows.flatMap(row => row?.labels ?? []).find(label => label.kind === ref.kind && label.name === ref.name) ?? ref;
     return { webviewSection: ref.kind, root: root(), name: ref.name, kind: ref.kind, hash: state.selected, current: Boolean(known.current), replaceable: Boolean(known.replaceable) };
@@ -59,15 +67,17 @@
       return waiting;
     }
     const selected = row.hash === state.selected, marked = row.hash === state.marked, extra = row.labels.length - MOST_CHIPS;
-    const words = [row.subject, row.kind === 'stash' ? 'stash' : row.parents.length > 1 && 'merge', row.head && 'checked out', ...row.labels.map(l => `${l.kind} ${l.name}`),
+    const words = [row.subject, row.pull && `in pull request ${row.pull}`, row.kind === 'stash' ? 'stash' : row.parents.length > 1 && 'merge', row.head && 'checked out', ...row.labels.map(l => `${l.kind} ${l.name}`),
       row.author && `by ${row.author}`, row.when, row.kind === 'commit' && shortHash(row.hash), marked && 'marked to compare'].filter(Boolean).join(', ');
     const node = el('div', {
       class: `row c${row.colour} ${row.kind}${selected ? ' selected' : ''}${marked ? ' marked' : ''}${row.head ? ' head' : ''}${found && !found.has(i) ? ' other' : ''}`,
       role: 'option', id: `row-${i}`, 'aria-selected': String(selected), 'aria-setsize': total, 'aria-posinset': i + 1, 'aria-label': words,
-      context: { webviewSection: row.kind, root: root(), ...(row.kind !== 'changes' && { hash: row.hash }) },
+      // The actions on uncommitted changes are for every file, so the graph of one file or folder doesn't offer them.
+      context: { webviewSection: row.kind === 'changes' && only() ? 'fileChanges' : row.kind, root: root(), ...(row.kind !== 'changes' && { hash: row.hash }) },
     },
     el('span', { class: 'what' }, marked && el('span', { class: 'mark', text: 'Compare' }), row.kind === 'stash' && el('span', { class: 'chip stash' }, icon('stash'), el('span', { text: 'stash' })),
       ...row.labels.slice(0, MOST_CHIPS).map(label => chip(label, row)), extra > 0 && el('span', { class: 'chip', title: row.labels.slice(MOST_CHIPS).map(l => l.name).join('\n'), text: `+${extra}` }),
+      row.pull && el('span', { class: 'chip inpull', text: `#${row.pull}`, title: `In pull request #${row.pull}` }),
       el('span', { class: 'subject', text: row.subject || '(no message)' })),
     row.author && el('span', { class: 'who', title: `${row.author}, ${row.email}` }, avatar(row.author), el('span', { class: 'name', text: row.author })),
     el('span', { class: 'when', text: row.when, title: row.stamp }), el('code', { class: 'hash', text: row.kind === 'changes' ? '' : shortHash(row.hash) }));
@@ -106,13 +116,17 @@
     lines.setAttribute('width', lanesWidth(lanes - 1));
   }
 
+  const shownCount = () => `${count(info.commits, 'commit')}${only() ? ` changed ${only()}` : info.picked ? (info.commits === 1 ? ' matches the filters' : ' match the filters') : ''}`;
+
   function resize() {
     canvas.style.height = `${total * ROW}px`;
     lines.setAttribute('height', total * ROW);
     empty.hidden = total > 0;
     list.hidden = total === 0;
-    empty.textContent = 'There are no commits yet.';
-    foot.textContent = !total ? '' : info.limit ? `The newest ${count(info.limit, 'commit')}. Older ones are not shown.` : `${count(info.commits, 'commit')}${info.done ? '' : ', still reading'}`;
+    const thing = info.file ? 'file' : 'folder';
+    emptyText.textContent = info.filtered ? (info.done ? info.note ?? 'No commits match the filters.' : 'Looking for commits that match…') : only() ? (info.done ? `No commit has changed this ${thing} yet.` : `Reading the history of this ${thing}…`) : 'There are no commits yet.';
+    clear.hidden = !info.filtered || !info.done;
+    foot.textContent = !total ? '' : info.limit ? `${info.picked || only() ? `${shownCount()}, from the newest ${count(info.limit, 'commit')}` : `The newest ${count(info.limit, 'commit')}`}. Older ones are not shown.` : `${shownCount()}${info.done ? '' : ', still reading'}${info.note ? `. ${info.note}` : ''}`;
   }
 
   function scrollTo(i) {
@@ -215,9 +229,9 @@
     if (e.key === 'ArrowDown') { e.preventDefault(); list.focus(); }
   });
   document.addEventListener('keydown', e => {
-    const typing = e.target === search;
+    const typing = e.target.matches('input');
     if ((e.key === '/' && !typing) || (e.key === 'f' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); search.focus(); search.select(); }
-    if (e.key === 'Escape' && !typing) { if (state.open) { closeDetails(); } else if (state.marked) { mark(state.marked); } }
+    if (e.key === 'Escape' && !typing && !e.defaultPrevented) { if (state.open) { closeDetails(); } else if (state.marked) { mark(state.marked); } }
   });
   new ResizeObserver(() => { if (info) { draw(); } }).observe(list);
 
@@ -232,10 +246,17 @@
   }
 
   function showHead() {
-    const { status, filter } = info;
+    const { status } = info;
     repository.hidden = !info.several;
     repository.lastChild.textContent = info.repository;
-    branches.lastChild.textContent = filter.length === 0 ? 'All branches' : filter.length === 1 ? filter[0] : `${filter.length} branches`;
+    filters.update(info);
+    filters.showLabels(info.gitHub);
+    filters.showFiles(!info.file);
+    scope.hidden = !only();
+    // At the top of the repository, the next step up is the whole of it, which has its own button.
+    up.hidden = !info.up;
+    if (info.up) { up.lastChild.textContent = `Up to ${info.up}/`; }
+    if (only()) { scopeName.textContent = only(); scopeIcon.replaceChildren(icon(info.file ? 'file' : 'folder')); }
     place.replaceChildren(...[el('strong', { text: status.branch ?? (status.detached ? 'No branch checked out' : '') }),
       status.ahead > 0 && el('span', { text: `↑${status.ahead}` }), status.behind > 0 && el('span', { text: `↓${status.behind}` })].filter(Boolean));
     place.title = status.text;
@@ -299,6 +320,8 @@
       list.focus();
     },
     mark({ hash }) { if (state.marked !== hash) { mark(hash); } },
+    filters: message => filters.update(message),
+    choices: message => filters.choices(message),
     failed({ message }) { problem.hidden = false; problem.textContent = message; },
   };
   window.addEventListener('message', ({ data }) => { (Object.hasOwn(receive, data.type) ? receive[data.type] : details.receive)(data); });

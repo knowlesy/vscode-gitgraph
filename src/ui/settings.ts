@@ -20,6 +20,7 @@ export const settings = {
   hoverShows: () => parts<HoverPart>('blame.hoverShows', { commit: true, author: true, date: true, message: true, pullRequest: true, links: true }),
   order: () => get<Order>('graph.order', 'date'),
   graphShows: () => parts('graph.shows', { remoteBranches: true, tags: true, stashes: true, uncommittedChanges: true }),
+  statusBar: () => get('statusBar', true),
   prune: () => get('fetch.prune', false),
   gitHubLookup: () => get('github.lookup', false),
   date: (date: number) => (get('dateFormat', 'relative') === 'relative' ? age(date) : stamp(date)),

@@ -55,11 +55,14 @@ export function followPaths(entries: { commit: Commit; files: FileChange[] }[], 
   return kept.map(commit => ({ ...commit, parents: [...new Set(commit.parents.flatMap(reconnect))] }));
 }
 
-export async function readFileHistory(git: Git, path: string, limit: number, signal?: AbortSignal): Promise<FileHistory> {
+/** `tips` are the hashes to go back from, if not what is checked out. */
+export async function readFileHistory(git: Git, path: string, limit: number, signal?: AbortSignal, tips: string[] = []): Promise<FileHistory> {
+  // Git calls it an error when there are no commits at all.
+  if (!await git.read(['rev-parse', '--verify', '--quiet', 'HEAD'], { signal, allow: [1] })) { return { commits: [], names: [path], capped: false }; }
   // `--follow` finds the earlier names but loses merges, so a second look with all the names finds how commits connect.
-  const followed = parseFileLog(await git.read(['log', '--follow', `--max-count=${limit}`, ...LIMIT, `--format=${FORMAT}`, '--', path], { signal }));
+  const followed = parseFileLog(await git.read(['log', '--follow', `--max-count=${limit}`, ...LIMIT, `--format=${FORMAT}`, ...tips, '--', path], { signal }));
   const names = [...new Set([path, ...followed.flatMap(({ files }) => files.flatMap(f => (f.oldPath ? [f.path, f.oldPath] : [f.path])))])];
-  const entries = parseFileLog(await git.read(['log', '--parents', '--topo-order', `--max-count=${limit}`, ...LIMIT, `--format=${FORMAT}`, '--', ...names], { signal }));
+  const entries = parseFileLog(await git.read(['log', '--parents', '--topo-order', `--max-count=${limit}`, ...LIMIT, `--format=${FORMAT}`, ...tips, '--', ...names], { signal }));
   return { commits: followPaths(entries, path), names, capped: entries.length >= limit };
 }
 

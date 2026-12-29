@@ -25,6 +25,12 @@ export interface HistoryOptions {
   changes: number;
   /** The most commits to read. */
   limit: number;
+  /** Finds the commits all at once, instead of as Git walks back from `tips`. For when some of them are left out. */
+  collect?: (signal: AbortSignal) => Promise<{ commits: Commit[]; capped: boolean }>;
+  /** With `collect`, the commit that the row for uncommitted changes sits on, if not the newest one. */
+  changesParent?: { hash?: string };
+  /** What the row for uncommitted changes says, if not how many files there are. */
+  changesText?: string;
 }
 
 export class History {
@@ -35,35 +41,48 @@ export class History {
   /** How many of the rows are commits. */
   commits = 0;
   private readonly places = new Map<string, number>();
-  private readonly lanes: Lanes;
+  private lanes: Lanes;
   private readonly stashes = new Map<string, Stash[]>();
   private readonly stop = new AbortController();
   private waiting: { count: number; hash?: string; wake: () => void }[] = [];
   private failure: unknown;
 
   constructor(private readonly git: Git, private readonly options: HistoryOptions) {
-    const { head, tips } = options, headShown = head === undefined || tips.includes(head);
+    const { head, tips } = options, headShown = !options.collect && (head === undefined || tips.includes(head));
     const changes = headShown && options.changes;
     this.lanes = new Lanes(changes ? CHANGES : headShown ? head : undefined);
     for (const stash of options.stashes) { this.stashes.set(stash.base, [...(this.stashes.get(stash.base) ?? []), stash]); }
-    if (changes) {
-      const subject = `Uncommitted changes in ${changes} file${changes === 1 ? '' : 's'}`;
-      this.add({ hash: CHANGES, parents: head ? [head] : [], author: '', email: '', date: 0, subject }, 'changes');
-    }
+    if (changes) { this.addChanges(head); }
     void this.read();
   }
 
+  private addChanges(parent?: string): void {
+    const { changes, changesText } = this.options;
+    this.add({ hash: CHANGES, parents: parent ? [parent] : [], author: '', email: '', date: 0, subject: changesText ?? `Uncommitted changes in ${changes} file${changes === 1 ? '' : 's'}` }, 'changes');
+  }
+
   private async read(): Promise<void> {
-    const { tips, order, limit } = this.options;
+    const { tips, order, limit, collect, head, changes } = this.options;
     try {
-      await readLog(this.git, tips, { order, limit, signal: this.stop.signal }, commit => {
-        this.commits++;
-        for (const { hash, base, author, email, date, message, index } of this.stashes.get(commit.hash) ?? []) {
-          this.add({ hash, parents: [base], author, email, date, subject: message }, 'stash', index);
-        }
-        this.add(commit, 'commit');
-      });
-      this.capped = this.commits >= limit;
+      if (collect) {
+        const { commits, capped } = await collect(this.stop.signal);
+        // The nearest commit on show to the one checked out gets the leftmost column.
+        const first = commits.find(commit => commit.hash === head)?.hash ?? commits[0]?.hash;
+        this.lanes = new Lanes(changes ? CHANGES : first);
+        const { changesParent } = this.options;
+        if (changes) { this.addChanges(changesParent ? changesParent.hash : commits[0]?.hash); }
+        for (const commit of commits) { this.commits++; this.add(commit, 'commit'); }
+        this.capped = capped;
+      } else {
+        await readLog(this.git, tips, { order, limit, signal: this.stop.signal }, commit => {
+          this.commits++;
+          for (const { hash, base, author, email, date, message, index } of this.stashes.get(commit.hash) ?? []) {
+            this.add({ hash, parents: [base], author, email, date, subject: message }, 'stash', index);
+          }
+          this.add(commit, 'commit');
+        });
+        this.capped = this.commits >= limit;
+      }
     } catch (error) {
       this.failure = error;
     }

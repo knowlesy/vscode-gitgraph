@@ -11,13 +11,13 @@ import { onSettingsChange, settings } from './settings';
 const DELAY_MS = 200;
 const MESSAGE_LENGTH = 72;
 
-/** What the commands behind the hover's links are given. */
-export interface LineTarget { root: string; hash: string; path: string; line: number; previous?: { hash: string; path: string } }
+/** What the commands behind the hover's links are given. `path` is the file's name in that commit, and `file` its name now. */
+export interface LineTarget { root: string; hash: string; path: string; file: string; line: number; previous?: { hash: string; path: string } }
 
-export function lineTarget({ git, line }: Blamed): LineTarget | undefined {
+export function lineTarget({ git, line, path: file }: Blamed): LineTarget | undefined {
   if (!line || line.commit.uncommitted) { return undefined; }
   const { hash, path, previous } = line.commit;
-  return { root: git.root, hash, path, line: line.line, previous };
+  return { root: git.root, hash, path, file, line: line.line, previous };
 }
 
 export class BlameView implements vscode.HoverProvider {

@@ -7,10 +7,12 @@
   const LETTERS = 'ABCD';
   const NOW = 'working-tree';
   const app = document.getElementById('history-app');
-  /** `picks` are the chosen versions, oldest first. `base` is one of them. */
-  const state = Object.assign({ picks: [], base: null, change: 0 }, host.getState());
+  /** `picks` are the chosen versions, oldest first. `base` is one of them. `opening` lasts until the user chooses some. */
+  const state = Object.assign({ picks: [], base: null, change: 0, opening: true }, host.getState());
   const save = () => host.setState(state);
-  let versions = [], shown = null, unfolded = new Set(), active = 0;
+  let versions = [], shown = null, unfolded = new Set(), active = 0, pieces = [];
+  /** The row each drawn line belongs to. */
+  const rowOf = new WeakMap();
 
   const title = el('h1'), note = el('span', { class: 'soft', role: 'status' });
   const older = button('left', 'Older', () => move(1), { title: 'Move to the older version (Left arrow)' });
@@ -19,10 +21,12 @@
   const lines = svg('svg', { class: 'lines', 'aria-hidden': 'true' });
   const items = el('div', { id: 'versions', role: 'listbox', tabindex: 0, 'aria-multiselectable': 'true', 'aria-label': 'Versions of the file, newest first' });
   const grid = el('div', { id: 'grid', tabindex: 0, role: 'region', 'aria-label': 'Versions side by side' });
+  const map = createMap(grid, () => pieces);
+  createSelecting(grid, () => shown?.comparison?.rows ?? [], node => rowOf.get(node));
   app.append(
     el('header', { id: 'head' }, title, el('span', { class: 'group' }, older, newer),
       el('span', { class: 'group' }, button('up', 'Previous change', () => step(-1), { quiet: true }), button('down', 'Next change', () => step(1), { quiet: true }), position), note),
-    el('div', { id: 'body' }, items, grid),
+    el('div', { id: 'body' }, items, grid, map.node),
     el('footer', {}, ...[['← →', 'older, newer'], ['Space', 'add or remove a version, up to four'], ['B', 'make it the base'], ['N P', 'next, previous change']]
       .flatMap(([key, what]) => [el('kbd', { text: key }), el('span', { text: what })])));
 
@@ -45,7 +49,7 @@
         title: v.author ? `${v.author}, ${v.stamp}` : v.subject,
       },
       el('span', { class: 'words' }, el('span', { class: 'subject', text: v.subject || '(no message)' }),
-        el('span', { class: 'soft', text: [v.author, v.when].filter(Boolean).join(', ') || 'the file as it is in the editor' })),
+        el('span', { class: 'soft', text: [v.author, v.when].filter(Boolean).join(', ') || 'the file as it is now' })),
       el('button', { type: 'button', tabindex: -1, class: 'tick', 'aria-label': picked ? 'Remove from the comparison' : 'Add to the comparison', title: picked ? 'Remove from the comparison' : 'Add to the comparison', on: { click: e => { e.stopPropagation(); active = i; toggle(v.hash); } } },
         picked ? badge(v.hash) : el('span', { class: 'badge empty', text: '+' })));
     }));
@@ -66,12 +70,18 @@
     compare();
   }
   function compare() {
-    if (state.picks.length) { host.postMessage({ type: 'compare', versions: state.picks, base: state.base }); }
+    if (state.picks.length) { host.postMessage({ type: 'compare', versions: state.picks, base: state.base, has: shown?.id }); }
+  }
+  /** A version and the one before it, which is on another row when branches run side by side. */
+  function pair(i) {
+    const before = place(versions[i].parents[0]), next = before < 0 ? i + 1 : before;
+    return next < versions.length ? [versions[next].hash, versions[i].hash] : [versions[i].hash];
   }
   /** One version next to the one before it, which is the base. */
-  const alone = i => choose(i + 1 < versions.length ? [versions[i + 1].hash, versions[i].hash] : [versions[i].hash]);
+  const alone = i => { state.opening = false; choose(pair(i)); };
 
   function toggle(hash) {
+    state.opening = false;
     if (state.picks.includes(hash)) { if (state.picks.length > 1) { choose(state.picks.filter(p => p !== hash), state.base); } return; }
     if (state.picks.length === LETTERS.length) { note.textContent = 'Four versions is the most. Remove one first.'; return; }
     note.textContent = '';
@@ -83,28 +93,40 @@
     const to = state.picks.map(hash => place(hash) + by);
     if (!to.length || Math.min(...to) < 0 || Math.max(...to) >= versions.length) { return; }
     active = Math.min(...to);
+    state.opening = false;
     choose(to.map(i => versions[i].hash), versions[place(state.base) + by].hash);
     document.getElementById(`version-${active}`)?.scrollIntoView({ block: 'nearest' });
   }
 
-  function makeBase(hash) { if (state.picks.includes(hash) && hash !== state.base) { state.base = hash; state.change = 0; save(); drawVersions(); compare(); } }
+  function makeBase(hash) { if (state.picks.includes(hash) && hash !== state.base) { state.opening = false; state.base = hash; state.change = 0; save(); drawVersions(); compare(); } }
 
   // --- Side by side ---
+  const SIGNS = { missing: ['−', 'not in this version'], added: ['+', 'added'], changed: ['~', 'changed'] };
+
+  /** The line in pieces, with the part that differs marked. */
+  function marked(text, range) {
+    const [from, to] = range ?? [0, 0];
+    return to > from ? [text.slice(0, from), el('mark', { text: text.slice(from, to) }), text.slice(to)] : [text];
+  }
+
   function cell(row, k) {
-    const text = row.text[k], diff = row.diff[k], onlyHere = diff && row.text[shown.at] === null, gone = diff && text === null;
-    const body = el('span', { class: 'text' });
-    if (gone) { body.textContent = ''; }
-    else if (diff?.range) { const [from, to] = diff.range; body.append(text.slice(0, from), ...(to > from ? [el('mark', { text: text.slice(from, to) })] : []), text.slice(to)); }
-    else { body.textContent = text ?? ''; }
-    return el('div', { class: `cell l${k}${gone ? ' missing' : onlyHere ? ' added' : diff ? ' changed' : ''}` },
-      el('span', { class: 'line', text: row.line[k] || '' }), el('span', { class: 'sign', text: gone ? '−' : onlyHere ? '+' : diff ? '~' : '', 'aria-label': gone ? 'missing' : onlyHere ? 'added' : diff ? 'changed' : undefined }), body);
+    // The base is what the others are compared with, so none of its lines is marked.
+    const text = row.text[k], diff = row.diff[k], base = k === shown.at;
+    const kind = text === null ? 'missing' : base ? '' : !diff ? 'same' : row.text[shown.at] === null ? 'added' : 'changed';
+    const [sign, meaning] = SIGNS[kind] ?? [''];
+    return el('div', { class: `cell l${k} ${kind}` },
+      el('span', { class: 'line', text: row.line[k] || '' }), el('span', { class: 'sign', text: sign, role: sign && 'img', 'aria-label': meaning }),
+      el('span', { class: 'text' }, ...(text === null ? [] : marked(text, diff?.range))),
+      text === null && el('span', { class: 'none', 'aria-hidden': 'true', text: `not in ${LETTERS[k]}` }));
   }
 
   function heading(hash, k) {
     const v = versions[place(hash)] ?? { hash, subject: '' }, base = hash === shown.base, changed = shown.comparison?.changed[k];
+    const about = shown.problems ? '' : shown.absent[k] ? (base ? 'the base, without the file' : 'the file is not in this version') : base ? 'the base'
+      : changed ? count(changed, 'line') + (changed === 1 ? ' differs' : ' differ') : shown.otherEnds[k] ? 'same lines, with different line endings' : 'same as the base';
     return el('div', { class: `heading l${k}${base ? ' base' : ''}` }, badge(hash),
       el('span', { class: 'words' }, el('span', { class: 'subject', text: `${nameOf(v)}${v.hash === NOW ? '' : ` ${v.subject}`}`, title: v.subject }),
-        el('span', { class: 'soft', text: shown.problems ? '' : base ? 'the base' : changed ? count(changed, 'line') + (changed === 1 ? ' differs' : ' differ') : 'same as the base' })),
+        el('span', { class: 'soft', text: about, title: about })),
       !base && button(null, 'Make base', () => makeBase(hash)),
       !base && button('open', 'Open in the diff editor', () => host.postMessage({ type: 'diff', from: shown.base, to: hash }), { quiet: true }),
       base && button('open', 'Open this version', () => host.postMessage({ type: 'open', version: hash }), { quiet: true }));
@@ -113,6 +135,7 @@
   function drawComparison() {
     const { versions: picks, comparison, problems } = shown, columns = `repeat(${picks.length}, minmax(0, 1fr))`;
     const top = grid.scrollTop, out = [el('div', { class: 'line-up headings' }, ...picks.map(heading))];
+    pieces = [];
     if (problems) {
       out.push(...problems.flatMap((problem, k) => (problem ? [el('p', { class: 'warning problem', text: `${LETTERS[k]} can't be shown side by side: it ${problem}.` })] : [])));
     } else {
@@ -123,6 +146,7 @@
         const node = el('div', { class: 'block' }, ...block);
         node.style.setProperty('--rows', block.length);
         out.push(node);
+        pieces.push({ node, row: rowOf.get(block[0]), length: block.length });
         block = [];
       };
       for (let r = 0; r < comparison.rows.length;) {
@@ -134,7 +158,9 @@
           continue;
         }
         const row = comparison.rows[r];
-        block.push(el('div', { class: 'line-up', id: starts.has(r) ? `change-${starts.get(r)}` : undefined }, ...picks.map((_, k) => cell(row, k))));
+        const node = el('div', { class: 'line-up', id: starts.has(r) ? `change-${starts.get(r)}` : undefined }, ...picks.map((_, k) => cell(row, k)));
+        rowOf.set(node, r);
+        block.push(node);
         if (block.length === BLOCK) { close(); }
         r++;
       }
@@ -144,7 +170,14 @@
     grid.style.setProperty('--columns', columns);
     grid.replaceChildren(...out);
     grid.scrollTop = top;
+    grid.dataset.side = Math.min(grid.dataset.side ?? picks.length - 1, picks.length - 1);
+    drawMap();
     showPosition();
+  }
+
+  function drawMap() {
+    map.node.hidden = !shown?.comparison || shown.versions.length < 2;
+    if (!map.node.hidden) { map.draw(shown.comparison.hunks, shown.versions.flatMap((_, k) => (k === shown.at ? [] : [k]))); }
   }
 
   function showPosition() {
@@ -185,15 +218,23 @@
     if (e.key === 'p') { step(-1); }
   });
 
+  // The heights of lines out of view are only guessed until they are scrolled to.
+  grid.addEventListener('scrollend', drawMap);
+  new ResizeObserver(drawMap).observe(grid);
   window.addEventListener('message', ({ data }) => {
     if (data.type === 'versions') {
+      const { hash } = versions[active] ?? {};
       versions = data.rows;
       title.textContent = data.name;
-      note.textContent = data.limit ? `The newest ${count(data.limit, 'version')}. Older ones are not shown.` : versions.length ? '' : 'Git has no history for this file yet.';
-      const kept = state.picks.filter(hash => place(hash) >= 0);
-      active = Math.min(active, Math.max(0, versions.length - 1));
-      if (kept.length) { drawVersions(); if (kept.length !== state.picks.length) { choose(kept, state.base); } else { compare(); } }
-      else if (versions.length) { active = versions.length > 2 && versions[0].hash === NOW ? 1 : 0; alone(active); }
+      note.textContent = data.limit ? `The newest ${count(data.limit, 'version')}. Older ones are not shown.` : !data.commits ? 'Git has no history for this file yet.'
+        : versions.length === 1 ? 'This is the only version, so there is nothing to compare it with.' : '';
+      active = Math.max(0, place(hash));
+      if (!versions.length) { return; }
+      // Without changes the file is the same as in the newest commit, so that takes the place of the top row.
+      const newest = versions[0].hash, wanted = state.picks.map(pick => (pick === NOW && place(NOW) < 0 ? newest : pick));
+      let kept = [...new Set(wanted)].filter(pick => place(pick) >= 0);
+      if (state.opening || !kept.length || (kept.length === 1 && state.picks.length > 1)) { state.opening = true; active = 0; kept = pair(0); }
+      if (kept.length === state.picks.length && kept.every(pick => state.picks.includes(pick))) { drawVersions(); compare(); } else { choose(kept, state.opening ? kept[0] : state.base); }
     }
     if (data.type === 'comparison' && data.versions.join() === state.picks.join() && data.base === state.base) {
       const first = !shown || shown.versions.join() !== data.versions.join() || shown.base !== data.base;

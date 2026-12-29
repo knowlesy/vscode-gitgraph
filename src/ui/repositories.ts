@@ -4,6 +4,7 @@ import { realpathSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { Git } from '../git/run';
+import { within } from '../graph/scope';
 import { OutsideChanges } from './outsideChanges';
 
 // The parts of the Git extension's interface that are used here.
@@ -80,10 +81,16 @@ export class Repositories {
   }
 
   forFile(uri: vscode.Uri): FileInRepository | undefined {
+    const found = this.forFolder(uri);
+    return found?.path ? found : undefined;
+  }
+
+  /** Like forFile, but the repository's own folder is found too, with an empty path. */
+  forFolder(uri: vscode.Uri): FileInRepository | undefined {
     if (uri.scheme !== 'file') { return undefined; }
     const git = this.byRoot(this.api?.getRepository(uri)?.rootUri.fsPath);
     const relative = git && inside(git.root, uri.fsPath);
-    return git && relative ? { git, path: relative } : undefined;
+    return git && relative !== undefined ? { git, path: relative } : undefined;
   }
 
   /** The repository of the file being edited, the only one, or the one the user picks. */
@@ -104,10 +111,6 @@ export class Repositories {
 }
 
 function inside(root: string, file: string): string | undefined {
-  const relative = (from: string, to: string): string | undefined => {
-    const result = path.relative(from, to);
-    return result && !result.startsWith(`..${path.sep}`) && result !== '..' && !path.isAbsolute(result) ? result.split(path.sep).join('/') : undefined;
-  };
   // A folder reached through a link has two addresses, and Git may know it by the other one.
-  try { return relative(root, file) ?? relative(realpathSync(root), realpathSync(file)); } catch { return undefined; }
+  try { return within(root, file) ?? within(realpathSync(root), realpathSync(file)); } catch { return undefined; }
 }

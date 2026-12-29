@@ -1,6 +1,6 @@
 {
   "name": "vscode-ggraph",
-  "displayName": "Simple Git Graph",
+  "displayName": "G Graph",
   "description": "See who changed a line and why, browse the repository as a graph, and compare versions of a file side by side.",
   "version": "0.1.0",
   "publisher": "knowlesy",
@@ -50,194 +50,194 @@
       {
         "command": "ggraph.showGraph",
         "title": "Show Graph",
-        "category": "Simple Git Graph",
+        "category": "G Graph",
         "icon": "$(git-merge)"
       },
       {
         "command": "ggraph.showFileHistory",
         "title": "Show File History",
-        "category": "Simple Git Graph",
+        "category": "G Graph",
         "icon": "$(history)"
       },
       {
         "command": "ggraph.openCommit",
         "title": "Show Commit for This Line",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.openChange",
         "title": "Show Change for This Line",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.showInGraph",
         "title": "Show This Line in the Graph",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.openPullRequest",
         "title": "Open Pull Request for This Line",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.toggleLineNote",
         "title": "Toggle Note on the Current Line",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.createBranch",
         "title": "Create Branch...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.checkoutBranch",
         "title": "Check Out Branch...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.renameBranch",
         "title": "Rename Branch...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.deleteBranch",
         "title": "Delete Branch...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.deleteRemoteBranch",
         "title": "Delete Remote Branch...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.merge",
         "title": "Merge into Current Branch...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.rebase",
         "title": "Rebase Current Branch onto...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.reset",
         "title": "Move Current Branch Here (Reset)...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.fetch",
         "title": "Fetch",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.pull",
         "title": "Pull",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.push",
         "title": "Push",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.forcePush",
         "title": "Force Push with Lease...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.addTag",
         "title": "Add Tag...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.deleteTag",
         "title": "Delete Tag...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.pushTag",
         "title": "Push Tag...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.checkoutCommit",
         "title": "Check Out Commit...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.cherryPick",
         "title": "Cherry-Pick...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.revert",
         "title": "Revert Commit...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.dropCommit",
         "title": "Drop Commit...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.discardChanges",
         "title": "Discard Uncommitted Changes...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.cleanFiles",
         "title": "Delete Untracked Files...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.stash",
         "title": "Stash Changes...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.applyStash",
         "title": "Apply Stash...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.popStash",
         "title": "Pop Stash...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.dropStash",
         "title": "Drop Stash...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.continueOperation",
         "title": "Continue Merge, Rebase, Cherry-Pick or Revert",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.skipCommit",
         "title": "Skip This Commit...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.abortOperation",
         "title": "Abort Merge, Rebase, Cherry-Pick or Revert...",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.markForCompare",
         "title": "Mark for Compare",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.copyHash",
         "title": "Copy Hash",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       },
       {
         "command": "ggraph.copyName",
         "title": "Copy Name",
-        "category": "Simple Git Graph"
+        "category": "G Graph"
       }
     ],
     "menus": {
@@ -465,7 +465,7 @@
       ]
     },
     "configuration": {
-      "title": "Simple Git Graph",
+      "title": "G Graph",
       "properties": {
         "ggraph.blame.lineNote": {
           "type": "boolean",

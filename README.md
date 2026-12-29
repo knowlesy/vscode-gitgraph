@@ -1,4 +1,4 @@
-# Simple Git Graph
+# G Graph
 
 See who changed a line and why, browse the repository as a graph, and compare versions of a file side by side.
 
@@ -13,7 +13,7 @@ See who changed a line and why, browse the repository as a graph, and compare ve
 
 1. Open a folder that is in a Git repository. The note appears on the line you are on.
 2. Point at the line, and choose **Details**, **Change** or **Graph**.
-3. For the whole repository, run **Simple Git Graph: Show Graph** from the Command Palette, or click the graph icon at the top of Source Control.
+3. For the whole repository, run **G Graph: Show Graph** from the Command Palette, or click the graph icon at the top of Source Control.
 4. For one file, right-click it and choose **Show File History**.
 
 ![Pointing at a line shows its author, commit and pull request, with links](images/screenshots/blame.png)
@@ -46,7 +46,7 @@ Click a version to see what it changed. Add up to four with **+** or **Space**, 
 
 ### Actions
 
-Right-click something in the graph, or type **Simple Git Graph** in the Command Palette.
+Right-click something in the graph, or type **G Graph** in the Command Palette.
 
 | On | You can |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Architecture
 
-Simple Git Graph runs the Git program, turns its output into plain data, and draws that data in the editor or in a webview. It has no runtime dependencies.
+G Graph runs the Git program, turns its output into plain data, and draws that data in the editor or in a webview. It has no runtime dependencies.
 
 ```mermaid
 flowchart LR

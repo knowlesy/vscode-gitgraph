@@ -31,3 +31,10 @@ export const inline = (items: string[], most = 5): string =>
 /** Up to `most` items, then how many more there are. */
 export const listed = (items: string[], most = 10): string =>
   items.slice(0, most).map(item => `• ${item}`).concat(items.length > most ? [`and ${items.length - most} more`] : []).join('\n');
+
+/** A character of no width between `](` and `$(` stops VS Code reading a link or an icon, and changes nothing that is seen. */
+export const plain = (text: string): string => text.replace(/([\]$])(?=\()/g, '$1\u2060');
+
+/** A link for a hover. A bracket in a file's name would otherwise end the link early. */
+export const commandLink = (label: string, command: string, argument: unknown): string =>
+  `[${label}](command:${command}?${encodeURIComponent(JSON.stringify([argument])).replace(/\(/g, '%28').replace(/\)/g, '%29')})`;

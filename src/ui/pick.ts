@@ -1,12 +1,12 @@
 // Prompts for what an action needs when it wasn't started from something in the graph.
 
-import * as vscode from 'vscode';
 import { readCommit } from '../git/details';
 import { Commit, readLog } from '../git/log';
 import { isHash, isName, nameProblem, short } from '../git/names';
 import { readRefs, readRemotes, readStashes, Ref } from '../git/refs';
 import { Git } from '../git/run';
 import { settings } from './settings';
+import * as show from './show';
 
 const RECENT = 500;
 const PREFIX = { branch: 'refs/heads/', remote: 'refs/remotes/', tag: 'refs/tags/' };
@@ -28,13 +28,13 @@ export function targetOf(value: unknown): Target {
 /** Something to merge or rebase onto: a full ref name or hash, and what to call it. */
 export interface Point { ref: string; label: string }
 
-const none = (what: string): undefined => { void vscode.window.showInformationMessage(`There ${what}.`); return undefined; };
+const none = (what: string): undefined => { void show.info(`There ${what}.`); return undefined; };
 
 export async function pickRef(git: Git, title: string, kinds: Ref['kind'][], keep: (ref: Ref) => boolean = () => true): Promise<Ref | undefined> {
   const refs = (await readRefs(git)).list.filter(ref => kinds.includes(ref.kind) && keep(ref));
   if (!refs.length) { return none('is nothing to choose from here'); }
   const items = refs.map(ref => ({ label: ref.name, description: `${ref.kind === 'remote' ? 'remote · ' : ref.kind === 'tag' ? 'tag · ' : ''}${short(ref.hash)}`, ref }));
-  return (await vscode.window.showQuickPick(items, { title, placeHolder: 'Type to search', matchOnDescription: true }))?.ref;
+  return (await show.pick(items, { title, placeHolder: 'Type to search', matchOnDescription: true }))?.ref;
 }
 
 export async function pickPoint(git: Git, title: string, { hash, name, kind }: Target): Promise<Point | undefined> {
@@ -52,18 +52,18 @@ export async function pickCommit(git: Git, title: string, from: 'HEAD' | 'everyw
   await readLog(git, tips.filter(Boolean), { order: 'date', limit: RECENT }, commit => commits.push(commit));
   if (!commits.length) { return none('are no commits yet'); }
   const items = commits.map(c => ({ label: c.subject || '(no message)', description: `${short(c.hash)} · ${c.author}, ${settings.date(c.date)}`, hash: c.hash }));
-  return (await vscode.window.showQuickPick(items, { title, placeHolder: `The ${RECENT} newest commits. Type a message, author or hash`, matchOnDescription: true }))?.hash;
+  return (await show.pick(items, { title, placeHolder: `The ${RECENT} newest commits. Type a message, author or hash`, matchOnDescription: true }))?.hash;
 }
 
 export async function pickRemote(git: Git, title: string): Promise<string | undefined> {
   const remotes = await readRemotes(git);
-  return remotes.length < 2 ? remotes[0] : vscode.window.showQuickPick(remotes, { title });
+  return remotes.length < 2 ? remotes[0] : (await show.pick(remotes.map(label => ({ label })), { title }))?.label;
 }
 
 export async function pickStash(git: Git, title: string): Promise<string | undefined> {
   const stashes = await readStashes(git);
   if (!stashes.length) { return none('are no stashes'); }
-  return (await vscode.window.showQuickPick(stashes.map(s => ({ label: s.message, description: settings.date(s.date), hash: s.hash })), { title }))?.hash;
+  return (await show.pick(stashes.map(s => ({ label: s.message, description: settings.date(s.date), hash: s.hash })), { title }))?.hash;
 }
 
 /** For a merge commit, asks which parent it should be compared with. `cancelled` tells that apart from not being a merge. */
@@ -74,9 +74,9 @@ export async function pickParent(git: Git, hash: string, title: string): Promise
     label: `Parent ${i + 1}`, description: `${short(parent)} ${(await readCommit(git, parent)).message.split('\n')[0]}`,
     detail: i ? 'A branch that was merged in' : 'The branch it was merged into. This is usually the one you want', parent: i + 1,
   })));
-  const chosen = await vscode.window.showQuickPick(items, { title, placeHolder: 'This is a merge. Which side should its changes be measured from?' });
+  const chosen = await show.pick(items, { title, placeHolder: 'This is a merge. Which side should its changes be measured from?' });
   return chosen ? { parent: chosen.parent } : { cancelled: true };
 }
 
 export const typeName = (title: string, value = ''): Thenable<string | undefined> =>
-  vscode.window.showInputBox({ title, value, prompt: 'Name', validateInput: nameProblem });
+  show.input({ title, value, prompt: 'Name', validateInput: nameProblem });

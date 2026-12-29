@@ -123,7 +123,8 @@
   function heading(hash, k) {
     const v = versions[place(hash)] ?? { hash, subject: '' }, base = hash === shown.base, changed = shown.comparison?.changed[k];
     const about = shown.problems ? '' : shown.absent[k] ? (base ? 'the base, without the file' : 'the file is not in this version') : base ? 'the base'
-      : changed ? count(changed, 'line') + (changed === 1 ? ' differs' : ' differ') : shown.otherEnds[k] ? 'same lines, with different line endings' : 'same as the base';
+      : changed ? count(changed, 'line') + (changed === 1 ? ' differs' : ' differ') : shown.otherBytes[k] ? 'same text, but the bytes differ: an encoding difference'
+        : shown.otherEnds[k] ? 'same lines, with different line endings' : 'same as the base';
     return el('div', { class: `heading l${k}${base ? ' base' : ''}` }, badge(hash),
       el('span', { class: 'words' }, el('span', { class: 'subject', text: `${nameOf(v)}${v.hash === NOW ? '' : ` ${v.subject}`}`, title: v.subject }),
         el('span', { class: 'soft', text: about, title: about })),
@@ -182,7 +183,7 @@
 
   function showPosition() {
     const total = shown?.comparison?.hunks.length ?? 0;
-    position.textContent = !shown?.comparison || shown.versions.length < 2 ? '' : total ? `Change ${state.change + 1} of ${total}` : 'No differences';
+    position.textContent = !shown?.comparison || shown.versions.length < 2 ? '' : total ? `Change ${state.change + 1} of ${total}` : shown.otherBytes.some(Boolean) ? 'Only the encoding differs' : shown.otherEnds.some(Boolean) ? 'Only the line endings differ' : 'No differences';
   }
 
   function step(by) {

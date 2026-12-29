@@ -13,4 +13,8 @@ First release.
 - The history of one file through renames, with two to four versions side by side. Differences from the base are marked in the other versions, never in the base, with a map of them all, and selecting stays in one version.
 - Actions for branches, tags, commits, stashes and uncommitted changes. Any that can lose work ask first.
 - An optional lookup on GitHub of pull requests and their labels, off by default. With it, pull requests are listed as open, draft, merged and closed.
-- One ticked pull request is shown with the branch it was aimed at, with its own commits marked.
+- One ticked pull request is shown with the main branch, and the branch it was aimed at if that is another, with its own commits marked.
+- Actions refuse to overwrite files that Git doesn't track, including names that differ only in letter case and files in a repository inside this one, and leave work in submodules alone.
+- Nothing is done if what a question described has changed by the time it is answered.
+- Names, messages and Git's output are always shown as plain text.
+- File History Compare says when only the encoding differs.

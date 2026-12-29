@@ -23,6 +23,7 @@ import { FileInRepository, Repositories } from './repositories';
 import { revisionUri } from './revisions';
 import { onSettingsChange, settings } from './settings';
 import { openPage } from './webview';
+import * as show from './show';
 
 const PAGE = 200;
 const LIMIT = 100_000;
@@ -131,7 +132,7 @@ export class GraphWindow {
   openFolder(uri: vscode.Uri | undefined): Promise<void> | undefined {
     if (uri) {
       const folder = this.repositories.forFolder(uri);
-      if (!folder) { void vscode.window.showInformationMessage(`${path.basename(uri.fsPath)} isn't in a Git repository.`); return undefined; }
+      if (!folder) { void show.info(`${path.basename(uri.fsPath)} isn't in a Git repository.`); return undefined; }
       return this.open(folder.git, { folder: folder.path });
     }
     const file = this.find();
@@ -143,16 +144,16 @@ export class GraphWindow {
     const file = this.find();
     if (!file) { return undefined; }
     const folder = parentFolder(file.path);
-    if (!folder) { void vscode.window.showInformationMessage(`There's no folder further up: ${path.posix.basename(file.path)} is at the top of the repository.`); return undefined; }
+    if (!folder) { void show.info(`There's no folder further up: ${path.posix.basename(file.path)} is at the top of the repository.`); return undefined; }
     return this.open(file.git, { folder: parentFolder(folder) });
   }
 
   /** The file, and says why if there isn't one to be had. */
   private find(uri?: vscode.Uri): FileInRepository | undefined {
     const target = uri ?? inFront();
-    if (!target) { void vscode.window.showInformationMessage('No file is in front. Open a file first.'); return undefined; }
+    if (!target) { void show.info('No file is in front. Open a file first.'); return undefined; }
     const file = this.repositories.forFile(target);
-    if (!file) { void vscode.window.showInformationMessage(`${path.basename(target.fsPath)} isn't in a Git repository.`); }
+    if (!file) { void show.info(`${path.basename(target.fsPath)} isn't in a Git repository.`); }
     return file;
   }
 
@@ -300,7 +301,7 @@ export class GraphWindow {
     if (row >= 0) { this.post({ type: 'reveal', row, hash: wanted.hash, details: wanted.details }); return; }
     if (wanted.quiet) { return; }
     const { git, only } = this, filtered = git && anyFilter(this.filtering.get(git));
-    const answer = await vscode.window.showInformationMessage(
+    const answer = await show.info(
       filtered ? 'The filters hide that commit.' : only ? `That commit isn't in the graph of ${only.path}${only.folder ? '/' : ''}.` : "That commit isn't in the graph. It may be older than the graph goes back, or on no branch.",
       ...(filtered ? ['Clear Filters'] : only ? ['Show Whole Repository'] : []));
     if (!answer || git !== this.git) { return; }

@@ -56,5 +56,7 @@ flowchart LR
 - **A folder's graph is the whole graph narrowed to the commits that changed the folder,** and a filtered file's graph is narrowed to the file's history. So it covers every branch, unlike a file's graph, which follows the file's earlier names back from what is checked out.
 - **The page can't name a folder.** It only asks to go up, and the extension works out where that is.
 - **Selecting side by side is done by the page.** The browser would select across versions, and folded lines aren't in the page. So only one version can be selected at a time, and the text to copy comes from the comparison itself.
-- **Actions on one repository run one at a time,** and check again after a question that nothing moved while it was on screen.
+- **Actions on one repository run one at a time.** A question is asked from a snapshot: the checked-out commit, the merge or rebase in progress, and each changed file's contents. All of it must still match when it is answered.
+- **Nothing the user could lose goes without being named** (`actions/safety.ts`). Before Git writes files, the disk itself is asked about each path, so letter case and repositories inside this one are caught. Git's own list of untracked files misses both.
+- **Only `ui/show.ts` opens notifications, dialogs, progress, lists and input boxes,** because VS Code turns some text in them into links that run commands. A test fails if anything else does.
 - **Not available in Restricted Mode.** A repository's settings can name programs for Git to run.

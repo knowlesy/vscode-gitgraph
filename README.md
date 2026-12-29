@@ -51,7 +51,8 @@ Filter by branch, tag, user, date, file or folder, and pull request number. Each
 - **Pull requests** shows commits that name the number, and what its merge brought in.
 - **Labels** appears when the [lookup on GitHub](#pull-requests-and-privacy) is on.
 - With that lookup on and signed in, **Pull requests** lists them as open, draft, merged and closed, from the newest 1,000. Ticking one that isn't merged needs its commits to have been fetched.
-- One pull request ticked on its own marks its commits, and shows them with the branch it was aimed at. Without the lookup, that is the remote's default branch. Ctrl+click two commits to compare them.
+- **Labels** finds a merged request by its merge, and one that isn't merged by its last commit, which needs to have been fetched.
+- One pull request ticked on its own marks its commits, and always shows them with the main branch: the remote's default, or `main` or `master`. If it was aimed at another branch, that one shows as well. Ctrl+click two commits to compare them.
 - Commits that are left out are skipped by the lines, so a line can stand for more than one step. Stashes and uncommitted changes are hidden unless you only filter by branch or tag.
 
 #### One file or folder
@@ -150,9 +151,15 @@ Nothing else uses the network, apart from fetch, pull and push when you run them
 - The graph shows the newest 100,000 commits, and draws up to 15 branches side by side. Any more share the last column.
 - Selecting everything in a version of 20,000 changed lines can take a few seconds.
 - File history shows the newest 1,000 versions. Versions over 20,000 lines or 5 MB, and files that aren't text, can't be shown side by side.
+- File History Compare reads text that isn't UTF-8 as Western European. When two versions have the same text but different bytes, it says it is an encoding difference.
 - If an unrelated file once had the same name as this one and was merged in, it can appear in the history.
 - There is no blame for files over 100,000 lines. Unsaved edits to a file that isn't UTF-8 can show as not committed.
-- Checking out, merging and rebasing overwrite ignored files that are in the way, as Git does by default. Reset and discard refuse instead.
+- Git overwrites whatever is in the way of the files it writes. So reset, discard, check out, merge, rebase, drop, cherry-pick, revert, pull, abort, skip, continue and bringing back a stash refuse first, and name it: an ignored or untracked file, one whose name differs only in letter case, or one in another repository inside this one. A refusal can be more careful than it needs to be.
+- Discard and reset don't reach into submodules, even with `submodule.recurse` on. What is inside stays.
+- Files marked `assume-unchanged` or `skip-worktree` that you have edited, and files added with `git add -N`, make these actions refuse and say why.
+- If files, the checked-out commit, or the merge or rebase in progress change while a question is on screen, nothing is done.
+- Leaving a checked-out commit that has commits on no branch or tag asks first.
+- Undo commands bring back staged changes too. Git keeps those copies for a limited time.
 - Rebase and drop refuse to run if they would flatten a merge.
 
 ## Develop

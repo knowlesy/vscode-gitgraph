@@ -3,7 +3,7 @@
 import * as vscode from 'vscode';
 import { short } from '../git/names';
 import { GitHubRepo, findGitHubRepo, pullRequestNumber, pullRequestUrl } from '../github/pullRequest';
-import { clip, stamp } from '../text';
+import { clip, commandLink, stamp } from '../text';
 import { Blamed, BlameCache } from './blameCache';
 import { Repositories } from './repositories';
 import { onSettingsChange, settings } from './settings';
@@ -113,7 +113,7 @@ function hoverText(blamed: Blamed, repo: GitHubRepo | undefined): vscode.Markdow
   const contents = story.value ? [story] : [];
   const target = lineTarget(blamed);
   if (shows.links && target) {
-    const link = (label: string, command: string): string => `[${label}](command:${command}?${encodeURIComponent(JSON.stringify([target]))})`;
+    const link = (label: string, command: string): string => commandLink(label, command, target);
     const commands = ['ggraph.openCommit', 'ggraph.openChange', 'ggraph.showInGraph'];
     const links = new vscode.MarkdownString([link('Details', commands[0]), link('Change', commands[1]), link('Graph', commands[2])].join(' · '));
     links.isTrusted = { enabledCommands: commands };

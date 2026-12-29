@@ -39,6 +39,13 @@ function baseTips({ list, defaults }: Refs, name: string | undefined): string[] 
   }
   return [];
 }
+/** What the repository's main branch is called. */
+const mainBranch = ({ list, defaults }: Refs): string => [...defaults.values()][0] ?? (list.some(ref => ref.kind !== 'tag' && /(^|\/)master$/.test(ref.name)) && !list.some(ref => ref.kind !== 'tag' && /(^|\/)main$/.test(ref.name)) ? 'master' : 'main');
+
+function ownCommits(commits: Commit[], pulls: { listed: Listed; base: string[] }[]): string[] {
+  const places = new Map(commits.map((commit, i) => [commit.hash, i]));
+  return pulls.flatMap(({ listed, base }) => pullOwn(commits, places, listed, reachable(commits, base)));
+}
 const LIMIT = 100_000;
 
 export class Filtering {
@@ -120,15 +127,20 @@ export class Filtering {
     if (only ? !only.folder && !anyFilter(filters) : !picksCommits(filters) && !tagged) { return undefined; }
     const { labels } = this;
     return async signal => {
-      const picked = filters.pulls.length ? await this.picked(git, filters.pulls) : undefined, from = picked ? [...tips, ...picked.tips] : tips;
+      const picked = filters.pulls.length ? await this.picked(git, filters.pulls) : undefined, from = picked ? [...tips, ...picked.tips] : [...tips];
+      const with_ = filters.labels.flatMap(name => labels?.labels.byName.get(name) ?? []);
+      const open = await this.unmerged(git, with_.flatMap(label => [...label.pulls]));
+      from.push(...open.tips);
       const [{ commits, capped }, paths, held] = await Promise.all([this.log(git, order, from), filters.paths.length ? this.changes(git, from, filters.paths) : undefined, only && this.held(git, only, from)]);
       if (signal.aborted) { return { commits: [], capped }; }
       const changed = held && paths ? new Set([...paths].filter(hash => held.has(hash))) : held ?? paths;
-      const with_ = filters.labels.flatMap(name => labels?.labels.byName.get(name) ?? []);
-      const labelled = filters.labels.length ? { pulls: new Set(with_.flatMap(l => [...l.pulls])), commits: new Set(with_.flatMap(l => [...l.commits])) } : undefined;
-      if (!picked) { return { commits: applyFilters(commits, filters, { changed, tagged, labelled }), capped }; }
+      // Labels read further than the chosen branches and tags, which must still narrow the answer.
+      const reach = filters.labels.length && filters.pulls.length !== 1 && (filters.branches.length || filters.tags.length) ? reachable(commits, tips) : undefined;
+      const inReach = reach ? commits.filter(commit => reach.has(commit.hash)) : commits;
+      const labelled = filters.labels.length ? { pulls: new Set(with_.flatMap(l => [...l.pulls])), commits: new Set(with_.flatMap(l => [...l.commits])), own: new Set(ownCommits(inReach, open.pulls)) } : undefined;
+      if (!picked) { return { commits: applyFilters(inReach, filters, { changed, tagged, labelled }), capped }; }
       const places = new Map(commits.map((commit, i) => [commit.hash, i])), theirs = new Set<string>(), context = new Set<string>(), missing: number[] = [], unknown: number[] = [];
-      for (const { number, listed, base } of picked.pulls) {
+      for (const { number, listed, base, main } of picked.pulls) {
         const before = reachable(commits, base), own = [...pullCommits(commits, new Set([number])), ...(listed ? pullOwn(commits, places, listed, before) : [])];
         own.forEach(hash => theirs.add(hash));
         // A branch with nothing of its own, because it is already in the base, is not the same as one not fetched.
@@ -136,27 +148,42 @@ export class Filtering {
         // Without GitHub's list, such as just after a reload, nothing says whether it has been fetched.
         if (!own.length && !listed) { unknown.push(number); }
         else if (!own.length && !(last !== undefined && places.has(last))) { missing.push(number); }
-        // One on its own is shown with the branch it was aimed at, to see where it left it and came back.
-        if (filters.pulls.length === 1) { before.forEach(hash => context.add(hash)); }
+        // One on its own is shown with main or master, and with the branch it was aimed at if that is another one.
+        if (filters.pulls.length === 1) { [...before, ...reachable(commits, main)].forEach(hash => context.add(hash)); }
       }
       // With two or more, a chosen branch or tag still narrows them. One on its own is always shown with its base.
       const chosen = filters.pulls.length > 1 && (filters.branches.length || filters.tags.length) ? reachable(commits, tips) : undefined;
-      const kept = applyFilters(commits, filters, { changed, tagged, labelled, pulls: new Set(chosen ? [...theirs].filter(hash => chosen.has(hash)) : [...theirs, ...context]) });
+      const kept = applyFilters(inReach, filters,{ changed, tagged, labelled, pulls: new Set(chosen ? [...theirs].filter(hash => chosen.has(hash)) : [...theirs, ...context]) });
       const one = filters.pulls.length === 1 ? filters.pulls[0] : undefined;
       this.note = unknown.length ? `No commit message names pull request ${unknown.map(n => `#${n}`).join(', ')}, and GitHub's list hasn't been read.${settings.gitHubLookup() ? ' Open Pull requests to read it.' : ''}`
         : missing.length ? `The commits of pull request ${missing.map(n => `#${n}`).join(', ')} haven't been fetched.`
-        : one !== undefined ? `The commits of pull request #${one} are marked. The rest are on the branch it was aimed at.` : undefined;
+        : one !== undefined ? `The commits of pull request #${one} are marked. The rest are on ${picked.pulls[0].aimed}.` : undefined;
       return { commits: one === undefined ? kept : kept.map(commit => (theirs.has(commit.hash) ? { ...commit, pull: one } : commit)), capped };
     };
   }
 
   /** What is known of the ticked pull requests, and what else to go back from to show them. */
-  private async picked(git: Git, numbers: number[]): Promise<{ tips: string[]; pulls: { number: number; listed?: Listed; base: string[] }[] }> {
+  private async picked(git: Git, numbers: number[]): Promise<{ tips: string[]; pulls: { number: number; listed?: Listed; base: string[]; main: string[]; aimed: string }[] }> {
     const refs = await readRefs(git), known = this.labels?.root === git.root ? this.labels.labels.pulls : undefined;
-    const pulls = numbers.map(number => { const listed = known?.get(number); return { number, listed, base: baseTips(refs, listed?.base) }; });
+    const main = baseTips(refs, undefined), mainName = mainBranch(refs);
+    const pulls = numbers.map(number => {
+      const listed = known?.get(number), base = baseTips(refs, listed?.base);
+      const other = listed?.base && listed.base !== mainName && base.join() !== main.join();
+      return { number, listed, base, main, aimed: other ? `${mainName} and on ${listed.base}, the branch it was aimed at` : listed ? 'the branch it was aimed at' : mainName };
+    });
     const here = await present(git, pulls.flatMap(({ listed }) => [listed?.head, listed?.merge].filter((hash): hash is string => hash !== undefined)));
     const wanted = pulls.flatMap(({ listed }) => { const hash = listed?.state === 'merged' ? listed.merge : listed?.head; return hash && here.has(hash) ? [hash] : []; });
-    return { tips: [...wanted, ...(numbers.length === 1 || wanted.length ? pulls.flatMap(pull => pull.base) : [])], pulls };
+    return { tips: [...wanted, ...(numbers.length === 1 ? main : []), ...(numbers.length === 1 || wanted.length ? pulls.flatMap(pull => pull.base) : [])], pulls };
+  }
+
+  /** Of some pull requests, those not merged whose last commit is here. Their commits are found from it, as for the Pull requests filter. */
+  private async unmerged(git: Git, numbers: number[]): Promise<{ tips: string[]; pulls: { listed: Listed; base: string[] }[] }> {
+    const known = this.labels?.root === git.root ? this.labels.labels.pulls : undefined;
+    const open = [...new Set(numbers)].flatMap(number => { const listed = known?.get(number); return listed && listed.state !== 'merged' && listed.head ? [listed] : []; });
+    if (!open.length) { return { tips: [], pulls: [] }; }
+    const refs = await readRefs(git), here = await present(git, open.map(listed => listed.head!));
+    const pulls = open.filter(listed => here.has(listed.head!)).map(listed => ({ listed, base: baseTips(refs, listed.base) }));
+    return { tips: pulls.flatMap(({ listed, base }) => [listed.head!, ...base]), pulls };
   }
 
   private changes(git: Git, tips: string[], paths: string[]): Promise<Set<string>> {
@@ -243,15 +270,22 @@ export class Filtering {
       return { list: folders.filter(path => inFolder(only.path, path) && path !== `${only.path}/`).map(path => ({ value: path, label: path, detail: path.endsWith('/') ? 'folder' : undefined })) };
     }
     if (name === 'pulls') { return this.pullChoices(git, order, ask, tips, only); }
+    if (name === 'labels') { return this.labelsWithin(git, only, order, ask, tips); }
     const [{ commits }, held] = await Promise.all([this.log(git, order, tips), this.held(git, only, tips)]);
-    if (name === 'users') {
-      const { users } = summarise(commits.filter(commit => held.has(commit.hash)));
-      return { list: users.map(user => ({ value: user.name, label: user.name, detail: plural(user.commits, 'commit') })) };
-    }
+    const { users } = summarise(commits.filter(commit => held.has(commit.hash)));
+    return { list: users.map(user => ({ value: user.name, label: user.name, detail: plural(user.commits, 'commit') })) };
+  }
+
+  /** The labels of pull requests that changed the file or folder. */
+  private async labelsWithin(git: Git, only: Only, order: Order, ask: boolean, tips: string[]): Promise<Omit<Choices, 'more'>> {
     const found = await this.labelChoices(git, ask), labels = this.labels?.root === git.root ? this.labels.labels.byName : undefined;
+    const open = await this.unmerged(git, [...labels?.values() ?? []].flatMap(label => [...label.pulls]));
+    const [{ commits }, held] = await Promise.all([this.log(git, order, [...tips, ...open.tips]), this.held(git, only, [...tips, ...open.tips])]);
     const list = found.list.filter(({ value }) => {
       const label = labels?.get(String(value));
-      return label !== undefined && [...pullCommits(commits, label.pulls, label.commits)].some(hash => held.has(hash));
+      if (!label) { return false; }
+      const own = ownCommits(commits, open.pulls.filter(({ listed }) => [...label.pulls].some(number => this.labels!.labels.pulls.get(number) === listed)));
+      return [...pullCommits(commits, label.pulls, label.commits), ...own].some(hash => held.has(hash));
     });
     return { ...found, list, note: found.note ?? (list.length ? undefined : 'No label is on a pull request that changed this.') };
   }

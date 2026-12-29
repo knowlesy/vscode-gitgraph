@@ -1,5 +1,6 @@
 // The history of one file: its versions as a graph, and up to four of them side by side.
 
+import { createHash } from 'node:crypto';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { compare, Pairs, splitLines } from '../compare/align';
@@ -15,6 +16,7 @@ import { FileInRepository, Repositories } from './repositories';
 import { openDiff, revisionUri, Side } from './revisions';
 import { onSettingsChange, settings } from './settings';
 import { openPage } from './webview';
+import * as show from './show';
 
 const MAX_COMMITS = 1000;
 const MAX_LINES = 20_000;
@@ -24,12 +26,18 @@ const REFRESH_MS = 400;
 /** A version that can't be shown side by side. The message completes "This version ...". */
 class Unreadable extends Error {}
 
+/** `raw` is of the bytes as they are, and `bytes` leaves line endings out, to tell the two kinds of difference apart. */
+function digests(data: Uint8Array): { raw: string; bytes: string } {
+  const sha = (value: Uint8Array | string): string => createHash('sha256').update(value).digest('hex');
+  return { raw: sha(data), bytes: sha(Buffer.from(data).toString('latin1').replace(/\r\n/g, '\n').replace(/\n$/, '')) };
+}
+
 /** What the top row says. It is only there when the file differs from the last commit. */
 export const NOW: Record<Now, string> = {
   new: 'New file, not committed yet', deleted: 'Deleted, not committed yet', unsaved: 'Now, with unsaved edits', changed: 'Now, with uncommitted changes',
 };
 
-interface Version { lines: string[]; /** Tells apart two versions that only end their lines differently. */ ends: string; /** The file isn't in this version. */ absent: boolean }
+interface Version { lines: string[]; /** Tells apart two versions that only end their lines differently. */ ends: string; /** Digests of the file. Unknown for unsaved text. */ raw?: string; bytes?: string; /** The file isn't in this version. */ absent: boolean }
 
 const openDocument = (uri: vscode.Uri): vscode.TextDocument | undefined => vscode.workspace.textDocuments.find(document => document.uri.toString() === uri.toString());
 
@@ -46,7 +54,7 @@ export class HistoryWindow {
 
   show(uri: vscode.Uri | undefined): void {
     const target = uri ?? vscode.window.activeTextEditor?.document.uri, file = target && this.repositories.forFile(target);
-    if (!target || !file) { void vscode.window.showInformationMessage('Open a file that is in a Git repository first.'); return; }
+    if (!target || !file) { void show.info('Open a file that is in a Git repository first.'); return; }
     const key = target.toString(), existing = this.open.get(key);
     if (existing) { existing.reveal(); return; }
     this.open.set(key, new FileWindow(this.extension, this.repositories, target, file, () => this.open.delete(key)));
@@ -164,16 +172,17 @@ class FileWindow {
 
   private async read(version: string): Promise<Version> {
     const { version: found, path: file } = await this.side(version);
-    let text: string;
+    let text: string, bytes: Uint8Array | undefined;
     if (found === WORKING_TREE) {
       const open = openDocument(this.uri);
-      text = open ? open.getText() : decode(await vscode.workspace.fs.readFile(this.uri));
+      // Unsaved text is all there is to compare. Otherwise the file is read, so that its bytes are compared too.
+      if (open?.isDirty) { text = open.getText(); } else { text = decode(bytes = await vscode.workspace.fs.readFile(this.uri)); }
     } else {
-      text = found === undefined ? '' : decode(await fileAt(this.git, found, file));
+      text = found === undefined ? '' : decode(bytes = await fileAt(this.git, found, file));
     }
     const lines = splitLines(text);
     if (lines.length > MAX_LINES) { throw new Unreadable(`has more than ${MAX_LINES.toLocaleString('en')} lines`); }
-    return { lines, ends: `${text.split('\r\n').length} ${text.endsWith('\n')}`, absent: found === undefined };
+    return { lines, ends: `${text.split('\r\n').length} ${text.endsWith('\n')}`, ...(bytes && digests(bytes)), absent: found === undefined };
   }
 
   /** `has` is the comparison that the page already shows. */
@@ -194,7 +203,8 @@ class FileWindow {
     if (signal.aborted) { return; }
     this.sent = { id: this.sent.id + 1, key };
     void this.panel.webview.postMessage({
-      type: 'comparison', id: this.sent.id, versions, base, comparison: compare(texts, at, pairs), absent: read.map(file => file.absent), otherEnds: read.map(file => !file.absent && file.ends !== read[at].ends),
+      type: 'comparison', id: this.sent.id, versions, base, comparison: compare(texts, at, pairs), absent: read.map(file => file.absent), otherEnds: read.map(file => !file.absent && (file.ends !== read[at].ends || (file.raw !== undefined && read[at].raw !== undefined && file.raw !== read[at].raw && file.bytes === read[at].bytes))),
+      otherBytes: read.map(file => !file.absent && !read[at].absent && file.bytes !== undefined && read[at].bytes !== undefined && file.bytes !== read[at].bytes),
     });
   }
 }
@@ -202,5 +212,6 @@ class FileWindow {
 function decode(bytes: Uint8Array): string {
   if (bytes.byteLength > MAX_BYTES) { throw new Unreadable(`is larger than ${MAX_BYTES / 1024 / 1024} MB`); }
   if (bytes.subarray(0, 8000).includes(0)) { throw new Unreadable("isn't text"); }
-  return new TextDecoder('utf-8').decode(bytes);
+  // Text that isn't UTF-8 is read as Western European, so that different bytes don't all turn into the same mark.
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
 }

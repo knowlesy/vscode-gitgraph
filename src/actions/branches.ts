@@ -4,8 +4,9 @@ import { nameProblem, short } from '../git/names';
 import { readRemotes, splitRemote } from '../git/refs';
 import { Git } from '../git/run';
 import { listed, plural } from '../text';
-import { attempt, commitLines, count, hashOf, isAncestor, Plan, ready, readyAndClean, Refused, tracked, unchanged, word } from './plan';
-import { overwritten, saveChanges } from './changes';
+import { attempt, commitLines, count, hashOf, isAncestor, keptSubmodules, leaving, noIntentToAdd, Plan, ready, readyAndClean, Refused, resettable, submoduleNote, word } from './plan';
+import { saveChanges } from './changes';
+import { joinWrites, NO_RECURSE, overwrites, rangeWrites, snapshot, treeWrites, unchanged, Write } from './safety';
 
 export type ResetMode = 'soft' | 'mixed' | 'hard';
 
@@ -30,8 +31,13 @@ const where = (status: { branch?: string; head?: string }): string => status.bra
 export async function createBranch(git: Git, name: string, hash: string, checkout: boolean): Promise<Plan> {
   await mustBeFree(git, name);
   const status = checkout ? await ready(git) : undefined;
+  if (status) { await overwrites(git, await treeWrites(git, hash)); }
+  const confirm = status && await leaving(git, status, hash), before = confirm && await snapshot(git);
   return {
+    confirm,
     run: async () => {
+      if (before) { await unchanged(git, before); }
+      if (status) { await overwrites(git, await treeWrites(git, hash)); }
       await git.change(checkout ? ['checkout', '--no-track', '-b', name, hash] : ['branch', '--no-track', name, hash]);
       return {
         message: `Created branch ${name} at ${short(hash)}${checkout ? ' and checked it out' : ''}.`,
@@ -44,9 +50,14 @@ export async function createBranch(git: Git, name: string, hash: string, checkou
 export async function checkoutBranch(git: Git, name: string): Promise<Plan> {
   const status = await ready(git);
   if (status.branch === name) { throw new Refused(`${name} is already checked out.`); }
-  await mustExist(git, name);
+  const hash = await mustExist(git, name);
+  await overwrites(git, await treeWrites(git, hash));
+  const confirm = await leaving(git, status, hash), before = confirm && await snapshot(git);
   return {
+    confirm,
     run: async () => {
+      if (before) { await unchanged(git, before); }
+      await overwrites(git, await treeWrites(git, hash));
       await git.change(['checkout', name, '--']);
       return { message: `Checked out ${name}.`, undo: status.head && `git checkout ${word(where(status))}` };
     },
@@ -59,12 +70,17 @@ export async function checkoutRemoteBranch(git: Git, name: string): Promise<Plan
   if (!branch) { throw new Refused(`${name} belongs to a remote that no longer exists.`); }
   if (await hashOf(git, local(branch))) {
     const plan = await checkoutBranch(git, branch);
-    return { run: async () => ({ ...await plan.run(), message: `Checked out your existing local branch ${branch}. Pull to get what is on ${name}.` }) };
+    return { confirm: plan.confirm, run: async () => ({ ...await plan.run(), message: `Checked out your existing local branch ${branch}. Pull to get what is on ${name}.` }) };
   }
-  const status = await ready(git);
+  const status = await ready(git), ref = `refs/remotes/${name}`;
+  await overwrites(git, await treeWrites(git, ref));
+  const confirm = await leaving(git, status, ref), before = confirm && await snapshot(git);
   return {
+    confirm,
     run: async () => {
-      await git.change(['checkout', '-b', branch, '--track', `refs/remotes/${name}`]);
+      if (before) { await unchanged(git, before); }
+      await overwrites(git, await treeWrites(git, ref));
+      await git.change(['checkout', '-b', branch, '--track', ref]);
       return { message: `Created ${branch} from ${name} and checked it out.`, undo: `git checkout ${word(where(status))} && git branch -D ${word(branch)}` };
     },
   };
@@ -83,20 +99,24 @@ export async function renameBranch(git: Git, from: string, to: string): Promise<
 
 export async function deleteBranch(git: Git, name: string): Promise<Plan> {
   const hash = await mustExist(git, name);
-  if ((await ready(git)).branch === name) { throw new Refused(`${name} is checked out. Check out another branch before you delete it.`); }
-  const only = await commitLines(git, local(name), '--not', 'HEAD', `--exclude=${name}`, '--branches', '--remotes', '--tags');
+  const status = await ready(git);
+  if (status.branch === name) { throw new Refused(`${name} is checked out. Check out another branch before you delete it.`); }
+  // A checked-out commit isn't a branch or tag, so what only it holds still counts.
+  const onlyHere = (): Promise<string[]> => commitLines(git, local(name), '--not', `--exclude=${name}`, '--branches', '--remotes', '--tags');
+  const only = await onlyHere(), held = only.length && !status.branch && status.head && await isAncestor(git, hash, status.head);
   const undo = `git branch ${word(name)} ${hash}`;
   return {
     confirm: {
       question: `Delete the local branch ${name}?`,
       detail: (only.length
-        ? `${plural(only.length, 'commit')} on it ${only.length === 1 ? 'is' : 'are'} on no other branch or tag, and would be hard to find again:\n${listed(only)}`
+        ? `${plural(only.length, 'commit')} on it ${only.length === 1 ? 'is' : 'are'} on no other branch or tag, and would be hard to find again:\n${listed(only)}${held ? `\n\nThe commit you have checked out still holds ${only.length === 1 ? 'it' : 'them'}, but it isn't a branch: once you move away, nothing does.` : ''}`
         : 'All its commits are also on another branch or tag, so none are lost.')
         + `\n\nIt points to ${short(hash)}. A copy on a remote stays there.`,
       keep: 'Keep Branch', go: 'Delete Branch',
     },
     run: async () => {
       if (await mustExist(git, name) !== hash) { throw new Refused(`${name} moved while you were deciding, so it was kept.`); }
+      if ((await onlyHere()).join() !== only.join()) { throw new Refused(`Other branches or tags changed while you were deciding, so ${name} was kept. Try again.`); }
       await git.change(['branch', '-D', name]);
       return { message: `Deleted branch ${name}, which was at ${short(hash)}.`, undo };
     },
@@ -116,6 +136,7 @@ export async function merge(git: Git, ref: string, label: string, alwaysCommit: 
   const hash = await hashOf(git, ref);
   if (!hash) { throw new Refused(`${label} no longer exists.`); }
   if (await isAncestor(git, hash, status.head)) { throw new Refused(`${where(status)} already has everything in ${label}.`); }
+  await overwrites(git, await joinWrites(git, status.head, hash));
   return {
     run: () => attempt(git, ['merge', '--message', mergeMessage(ref, status.branch), alwaysCommit ? '--no-ff' : '--ff', ref],
       { message: `Merged ${label} into ${where(status)}.`, undo: `git reset --keep ${status.head}` }, `Merging ${label} into ${where(status)}`),
@@ -146,6 +167,9 @@ export async function rebase(git: Git, ref: string, label: string): Promise<Plan
   if (await isAncestor(git, onto, head)) { throw new Refused(`${branch} is already on top of ${label}.`); }
   await noMerges(git, onto, 'be rebased');
   const moving = await commitLines(git, `${onto}..HEAD`);
+  const writes = async (): Promise<Write[]> => [...await treeWrites(git, onto), ...await rangeWrites(git, `${onto}..${head}`)];
+  await overwrites(git, await writes());
+  const before = await snapshot(git);
   return {
     confirm: {
       question: `Rebase ${branch} onto ${label}?`,
@@ -154,7 +178,8 @@ export async function rebase(git: Git, ref: string, label: string): Promise<Plan
       keep: "Don't Rebase", go: `Rebase ${branch}`,
     },
     run: async () => {
-      await unchanged(git, status);
+      await unchanged(git, before);
+      await overwrites(git, await writes());
       return attempt(git, [...REBASE, onto], { message: `Rebased ${branch} onto ${label}.`, undo: `git reset --keep ${head}` }, `Rebasing ${branch} onto ${label}`);
     },
   };
@@ -171,6 +196,9 @@ export async function dropCommit(git: Git, hash: string): Promise<Plan> {
   await noMerges(git, parent, 'drop the commit');
   const [dropped] = await commitLines(git, '-1', hash);
   const later = await count(git, `${hash}..HEAD`);
+  const writes = async (): Promise<Write[]> => [...await treeWrites(git, parent), ...await rangeWrites(git, `${hash}..${head}`)];
+  await overwrites(git, await writes());
+  const before = await snapshot(git);
   return {
     confirm: {
       question: `Drop this commit from ${branch}?`,
@@ -179,7 +207,8 @@ export async function dropCommit(git: Git, hash: string): Promise<Plan> {
       keep: 'Keep Commit', go: 'Drop Commit',
     },
     run: async () => {
-      await unchanged(git, status);
+      await unchanged(git, before);
+      await overwrites(git, await writes());
       return attempt(git, [...REBASE, '--onto', parent, hash], { message: `Dropped ${dropped} from ${branch}.`, undo: `git reset --keep ${head}` }, `Dropping ${short(hash)}`);
     },
   };
@@ -187,35 +216,42 @@ export async function dropCommit(git: Git, hash: string): Promise<Plan> {
 
 /** Moves the checked-out branch to a commit. */
 export async function resetBranch(git: Git, hash: string, mode: ResetMode): Promise<Plan> {
-  const status = await ready(git), { head } = status, name = where(status);
+  await ready(git);
+  const before = await snapshot(git), { status } = before, { head } = status, name = where(status);
   if (!head) { throw new Refused('There are no commits yet.'); }
+  const left = await leaving(git, status, hash);
   if (mode !== 'hard') {
     return {
+      confirm: left,
       run: async () => {
-        await unchanged(git, status);
+        await unchanged(git, before);
+        // A mixed reset forgets what was staged, so a copy of that is kept.
+        const staged = mode === 'mixed' && status.files.some(f => f.staged) ? (await git.change(['write-tree'])).trim() : '';
         await git.change(['reset', `--${mode}`, hash, '--']);
-        return { message: `Moved ${name} to ${short(hash)}. The changes are still in your files${mode === 'soft' ? ', and staged' : ''}.`, undo: `git reset --${mode} ${head}` };
+        return { message: `Moved ${name} to ${short(hash)}. The changes are still in your files${mode === 'soft' ? ', and staged' : ''}.`, undo: staged ? `git reset --soft ${head} && git read-tree ${staged}` : `git reset --${mode} ${head}` };
       },
     };
   }
-  const leaving = await commitLines(git, `${hash}..HEAD`), files = tracked(status);
-  await overwritten(git, hash);
+  const leaves = await commitLines(git, `${hash}..HEAD`), files = resettable(status), kept = keptSubmodules(status);
+  noIntentToAdd(status);
+  await overwrites(git, await treeWrites(git, hash), true);
   return {
     confirm: {
       question: `Move ${name} to ${short(hash)} and discard everything after it?`,
       detail: [
-        leaving.length ? `${plural(leaving.length, 'commit')} will leave ${name}:\n${listed(leaving)}` : `No commits leave ${name}.`,
+        left ? `${left.question.replace('?', '.')}\n${left.detail}` : leaves.length ? `${plural(leaves.length, 'commit')} will leave ${name}:\n${listed(leaves)}` : `No commits leave ${name}.`,
         files.length ? `Uncommitted changes in ${plural(files.length, 'file')} will be discarded:\n${listed(files)}` : 'There are no uncommitted changes to lose.',
+        ...(kept.length ? [submoduleNote(kept)] : []),
         "Files Git doesn't track stay as they are.",
       ].join('\n\n'),
       keep: 'Keep Everything', go: 'Discard and Move',
     },
     run: async () => {
-      await unchanged(git, status);
-      await overwritten(git, hash);
+      await unchanged(git, before);
+      await overwrites(git, await treeWrites(git, hash), true);
       const saved = await saveChanges(git);
-      await git.change(['reset', '--hard', hash, '--']);
-      return { message: `Moved ${name} to ${short(hash)}.`, undo: `git reset --keep ${head}${saved ? ` && git stash apply ${saved}` : ''}` };
+      await git.change([...NO_RECURSE, 'reset', '--hard', hash, '--']);
+      return { message: `Moved ${name} to ${short(hash)}.`, undo: `git reset --keep ${head}${saved ? ` && git stash apply --index ${saved}` : ''}` };
     },
   };
 }

@@ -189,13 +189,13 @@ export interface Found {
   /** What the pull request filter keeps, if more is known than the commit messages say. */
   pulls?: ReadonlySet<string>;
   /** Pull requests that have one of the labels, and the commits GitHub says they became. */
-  labelled?: { pulls: ReadonlySet<number>; commits: ReadonlySet<string> };
+  labelled?: { pulls: ReadonlySet<number>; commits: ReadonlySet<string>; /** The commits of those not merged, found by their last one. */ own?: ReadonlySet<string> };
 }
 
 /** The commits that every filter keeps. `commits` is what the chosen branches, or tags without branches, can reach. */
 export function applyFilters(commits: readonly Commit[], filters: Filters, { changed, tagged, labelled, pulls }: Found, now?: Date): Commit[] {
   const sets = [changed, tagged && reachable(commits, tagged), filters.pulls.length ? pulls ?? pullCommits(commits, new Set(filters.pulls)) : undefined,
-    labelled && pullCommits(commits, labelled.pulls, labelled.commits)].filter(set => set !== undefined);
+    labelled && new Set([...pullCommits(commits, labelled.pulls, labelled.commits), ...labelled.own ?? []])].filter(set => set !== undefined);
   const users = new Set(filters.users), [from, before] = filters.dates ? between(filters.dates, now) : [-Infinity, Infinity];
   return keepSome(commits, commit => commit.date >= from && commit.date < before && (!users.size || users.has(userName(commit))) && sets.every(set => set.has(commit.hash)));
 }

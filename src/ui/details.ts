@@ -13,6 +13,7 @@ import { LookupResult, lookUp } from './gitHub';
 import { DetailsMessage } from './messages';
 import { openDiff, revisionUri, versionName } from './revisions';
 import { settings } from './settings';
+import * as show from './show';
 
 const MAX_FILES = 2000;
 
@@ -136,7 +137,7 @@ export class Details {
     if (message.action === 'history') { this.showHistory(now); }
     if (message.action === 'open') {
       const exists = await vscode.workspace.fs.stat(now).then(() => true, () => false);
-      if (!exists) { void vscode.window.showInformationMessage(`${file.path} no longer exists under that name.`); return; }
+      if (!exists) { void show.info(`${file.path} no longer exists under that name.`); return; }
       await vscode.commands.executeCommand('vscode.open', now, { viewColumn: vscode.ViewColumn.Active });
     }
     if (message.action === 'diff') {
@@ -154,5 +155,5 @@ function cap(files: FileChange[], only?: Only): Pick<DetailsView, 'files' | 'mor
 
 async function copy(text: string): Promise<void> {
   await vscode.env.clipboard.writeText(text);
-  vscode.window.setStatusBarMessage('Copied.', 2000);
+  show.status('Copied.', 2000);
 }

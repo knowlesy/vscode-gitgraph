@@ -3,6 +3,7 @@
 import * as vscode from 'vscode';
 import { Done, Plan, Refused } from '../actions/plan';
 import { Cancelled, Git } from '../git/run';
+import * as show from './show';
 
 const COPY_UNDO = 'Copy Undo Command';
 
@@ -10,7 +11,7 @@ async function agreed({ confirm }: Plan): Promise<boolean> {
   if (!confirm) { return true; }
   // The first button is the one Enter presses, so it is always the safe one. Marking it with `isCloseAffordance`
   // would drop the extra Cancel button, but VS Code would then make the other one the first.
-  return await vscode.window.showWarningMessage(confirm.question, { modal: true, detail: confirm.detail }, confirm.keep, confirm.go) === confirm.go;
+  return await show.dialog(confirm.question, confirm.detail, confirm.keep, confirm.go) === confirm.go;
 }
 
 /** `remote` is what to call the wait for a remote. It can be cancelled. */
@@ -21,7 +22,7 @@ export async function perform<D extends Done>(git: Git, prepare: (signal: AbortS
       const plan = await prepare(stop.signal);
       if (!await agreed(plan)) { return undefined; }
       const location = remote ? vscode.ProgressLocation.Notification : vscode.ProgressLocation.Window;
-      return vscode.window.withProgress({ location, title: remote ?? 'Running Git', cancellable: Boolean(remote) }, (_, token) => {
+      return show.progress({ location, title: remote ?? 'Running Git', cancellable: Boolean(remote) }, (_, token) => {
         token.onCancellationRequested(() => stop.abort());
         return plan.run();
       });
@@ -29,9 +30,9 @@ export async function perform<D extends Done>(git: Git, prepare: (signal: AbortS
     if (done) { void report(done); }
     return done;
   } catch (error) {
-    if (error instanceof Cancelled) { void vscode.window.showInformationMessage('Stopped. Fetch to see what the remote has now.'); }
-    else if (error instanceof Refused) { void vscode.window.showWarningMessage(error.message, { modal: Boolean(error.detail), detail: error.detail }); }
-    else { void vscode.window.showErrorMessage(`Git couldn't do that: ${error instanceof Error ? error.message : String(error)}`); }
+    if (error instanceof Cancelled) { void show.info('Stopped. Fetch to see what the remote has now.'); }
+    else if (error instanceof Refused) { void (error.detail ? show.dialog(error.message, error.detail) : show.warn(error.message)); }
+    else { show.failed(error); }
     return undefined;
   }
 }
@@ -39,11 +40,11 @@ export async function perform<D extends Done>(git: Git, prepare: (signal: AbortS
 async function report({ message, undo, stopped }: Done): Promise<void> {
   if (stopped) {
     const choices = ['Continue', ...(stopped === 'merge' ? [] : ['Skip']), 'Abort'];
-    const answer = await vscode.window.showWarningMessage(message, ...choices);
+    const answer = await show.warn(message, ...choices);
     const command = { Continue: 'continueOperation', Skip: 'skipCommit', Abort: 'abortOperation' }[answer ?? ''];
     if (command) { await vscode.commands.executeCommand(`ggraph.${command}`); }
     return;
   }
-  const answer = await vscode.window.showInformationMessage(message, ...(undo ? [COPY_UNDO] : []));
+  const answer = await show.info(message, ...(undo ? [COPY_UNDO] : []));
   if (answer === COPY_UNDO && undo) { await vscode.env.clipboard.writeText(undo); }
 }

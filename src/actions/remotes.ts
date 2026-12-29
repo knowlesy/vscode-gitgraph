@@ -6,6 +6,7 @@ import { Git, GitError } from '../git/run';
 import { readStatus } from '../git/status';
 import { listed, plural } from '../text';
 import { mergeMessage } from './branches';
+import { joinWrites, overwrites, treeWrites } from './safety';
 import { attempt, commitLines, Done, hashOf, isAncestor, Plan, ready, readyAndClean, Refused, word } from './plan';
 
 interface Options { signal?: AbortSignal }
@@ -63,6 +64,7 @@ export async function pull(git: Git, { signal }: Options = {}): Promise<Plan<Pul
       const { ahead, behind, head } = await readStatus(git);
       if (!behind) { return { message: `${branch} already has everything on ${upstream.name}.` }; }
       if (ahead) { return { message: `${branch} and ${upstream.name} both have new commits.`, diverged: { ahead, behind, upstream: upstream.name } }; }
+      await overwrites(git, await treeWrites(git, `refs/remotes/${upstream.name}`));
       await git.change(['merge', '--ff-only', `refs/remotes/${upstream.name}`]);
       return { message: `Pulled ${plural(behind, 'commit')} into ${branch}.`, undo: `git reset --keep ${head}` };
     },
@@ -94,10 +96,15 @@ export async function push(git: Git, branch: string, remote?: string, { signal }
   if (!await hashOf(git, `refs/heads/${branch}`)) { throw new Refused(`There is no branch called ${branch} any more.`); }
   const upstream = await upstreamOf(git, branch), target = upstream ?? (remote ? { remote, branch, name: `${remote}/${branch}` } : undefined);
   if (!target) { throw new Refused('This repository has no remotes to push to.'); }
+  // `git checkout -b feature origin/main` makes origin/main the upstream, so a push would go straight to main.
+  const confirm = target.branch !== branch ? await otherName(git, branch, target) : undefined;
+  /** What the question was about: both ends, and where the push goes. */
+  const asked = async (): Promise<string> => JSON.stringify([await hashOf(git, `refs/heads/${branch}`), await hashOf(git, `refs/remotes/${target.name}`), (await upstreamOf(git, branch))?.name]);
+  const before = confirm && await asked();
   return {
-    // `git checkout -b feature origin/main` makes origin/main the upstream, so a push would go straight to main.
-    ...(target.branch !== branch && { confirm: await otherName(git, branch, target) }),
+    confirm,
     run: async () => {
+      if (before && await asked() !== before) { throw new Refused(`${branch} or ${target.name} changed while you were deciding, so nothing was pushed. Try again.`); }
       try {
         await git.change(['push', ...(upstream ? [] : ['--set-upstream']), target.remote, `refs/heads/${branch}:refs/heads/${target.branch}`], { signal });
       } catch (error) { throw rejected(error, target.branch, target.remote); }
@@ -139,7 +146,8 @@ export async function deleteRemoteBranch(git: Git, name: string, { signal }: Opt
   if (!parts || !hash) { throw new Refused(`${name} no longer exists.`); }
   const { remote, branch } = parts, ref = `refs/heads/${branch}`;
   await refuseDefault(git, remote, branch, 'deleted');
-  const only = await commitLines(git, hash, '--not', '--branches', '--tags', `--exclude=${name}`, '--remotes');
+  const onlyThere = (): Promise<string[]> => commitLines(git, hash, '--not', '--branches', '--tags', `--exclude=${name}`, '--remotes');
+  const only = await onlyThere();
   return {
     confirm: {
       question: `Delete ${branch} from ${remote}, for everyone?`,
@@ -148,6 +156,7 @@ export async function deleteRemoteBranch(git: Git, name: string, { signal }: Opt
       keep: 'Keep Branch', go: `Delete from ${remote}`,
     },
     run: async () => {
+      if ((await onlyThere()).join() !== only.join()) { throw new Refused(`Other branches or tags changed while you were deciding, so ${name} was kept. Try again.`); }
       try {
         await git.change(['push', `--force-with-lease=${ref}:${hash}`, remote, `:${ref}`], { signal });
       } catch (error) {
@@ -176,6 +185,7 @@ export async function pushTag(git: Git, name: string, remote: string, { signal }
 /** Joins a branch with its upstream after a pull found new commits on both sides. */
 export async function pullMerge(git: Git, upstream: string): Promise<Plan> {
   const { head, branch } = await readyAndClean(git, 'merge');
+  await overwrites(git, await joinWrites(git, head, `refs/remotes/${upstream}`));
   return {
     run: () => attempt(git, ['merge', '--message', mergeMessage(`refs/remotes/${upstream}`, branch), `refs/remotes/${upstream}`],
       { message: `Merged ${upstream} into ${branch}.`, undo: `git reset --keep ${head}` }, `Merging ${upstream} into ${branch}`),

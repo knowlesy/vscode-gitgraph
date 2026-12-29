@@ -6,6 +6,7 @@ import * as vscode from 'vscode';
 import { Git } from '../git/run';
 import { within } from '../graph/scope';
 import { OutsideChanges } from './outsideChanges';
+import * as show from './show';
 
 // The parts of the Git extension's interface that are used here.
 interface ApiRepository { rootUri: vscode.Uri; state: { onDidChange: vscode.Event<void> } }
@@ -98,11 +99,11 @@ export class Repositories {
     const { roots } = this, active = vscode.window.activeTextEditor && this.forFile(vscode.window.activeTextEditor.document.uri)?.git;
     if (!always && (active || roots.length === 1)) { return active ?? this.byRoot(roots[0]); }
     if (!roots.length) {
-      void vscode.window.showInformationMessage(this.api ? 'Open a folder that is in a Git repository first.' : "VS Code's own Git support is switched off. Turn on the setting git.enabled.");
+      void show.info(this.api ? 'Open a folder that is in a Git repository first.' : "VS Code's own Git support is switched off. Turn on the setting git.enabled.");
       return undefined;
     }
     const items = roots.map(root => ({ label: path.basename(root), description: root, root }));
-    return this.byRoot((await vscode.window.showQuickPick(items, { title: 'Repository' }))?.root);
+    return this.byRoot((await show.pick(items, { title: 'Repository' }))?.root);
   }
 
   dispose(): void {

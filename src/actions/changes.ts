@@ -1,57 +1,38 @@
 // Actions on uncommitted changes and stashes.
 
-import { lstat } from 'node:fs/promises';
-import * as path from 'node:path';
 import { short } from '../git/names';
 import { readStashes, Stash } from '../git/refs';
 import { Git, GitError } from '../git/run';
 import { readStatus } from '../git/status';
 import { inline, listed, plural } from '../text';
-import { Done, Plan, ready, readyAndClean, Refused, tracked, unchanged } from './plan';
+import { Done, keptSubmodules, noIntentToAdd, Plan, ready, readyAndClean, Refused, resettable, submoduleNote, tracked } from './plan';
+import { diffWrites, NO_RECURSE, overwrites, snapshot, treeWrites, unchanged, Write } from './safety';
 
 /** Keeps a copy of uncommitted changes that nothing else refers to, so they can be brought back for a while. */
 export const saveChanges = async (git: Git): Promise<string> => (await git.change(['stash', 'create'])).trim();
 
-/** The path and the folders it is in: `a/b/c`, `a/b` and `a`. */
-const withFolders = (file: string): string[] => file.split('/').map((_, i, parts) => parts.slice(0, i + 1).join('/'));
-
-const isFolder = (full: string): Promise<boolean> => lstat(full).then(found => found.isDirectory(), () => true);
-
-/**
- * A hard reset deletes whatever is in the way of the files it writes, even if Git ignores it, and nothing can bring that back.
- * So this refuses if a path that the target has and the index doesn't is taken, or if one of its folders is a file.
- */
-export async function overwritten(git: Git, hash: string): Promise<void> {
-  const added = (await git.read(['diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=D', hash, '--'])).split('\0').filter(Boolean);
-  const folders = [...new Set(added.flatMap(file => withFolders(file).slice(0, -1)))], places = [...added];
-  for (const folder of folders) { if (!await isFolder(path.join(git.root, folder))) { places.push(folder); } }
-  const found: string[] = [];
-  for (let i = 0; i < places.length; i += 200) {
-    found.push(...(await git.read(['ls-files', '--others', '-z', '--', ...places.slice(i, i + 200)])).split('\0').filter(Boolean));
-  }
-  const files = [...new Set(found)], them = files.length === 1 ? 'it' : 'them';
-  if (files.length) {
-    throw new Refused(`This would overwrite ${plural(files.length, 'file')} that Git doesn't track.`, `${listed(files, 20)}\n\nMove or commit ${them} first. Nothing was changed.`);
-  }
-}
-
 export async function discardChanges(git: Git): Promise<Plan> {
-  const status = await ready(git), files = tracked(status);
+  await ready(git);
+  const before = await snapshot(git), { status } = before, files = resettable(status), kept = keptSubmodules(status);
   if (!status.head) { throw new Refused('There are no commits yet, so there is nothing to go back to.'); }
-  if (!files.length) { throw new Refused('There are no uncommitted changes to discard.'); }
-  await overwritten(git, 'HEAD');
+  noIntentToAdd(status);
+  await overwrites(git, await treeWrites(git, 'HEAD'), true);
+  if (!files.length) {
+    throw new Refused(kept.length ? `The only changes are inside ${kept.length === 1 ? 'the submodule' : 'submodules'} ${inline(kept)}. Discard doesn't reach into submodules, so nothing was changed.` : 'There are no uncommitted changes to discard.');
+  }
   return {
     confirm: {
       question: `Discard all uncommitted changes in ${plural(files.length, 'file')}?`,
-      detail: `Staged and unstaged changes are both removed:\n${listed(files, 20)}\n\nNew files that Git doesn't track stay. Afterwards you get a command that can bring the changes back for a while.`,
+      detail: `Staged and unstaged changes are both removed:\n${listed(files, 20)}\n\n${kept.length ? `${submoduleNote(kept)}\n\n` : ''}New files that Git doesn't track stay. Afterwards you get a command that can bring the changes back for a while.`,
       keep: 'Keep Changes', go: 'Discard Changes',
     },
     run: async () => {
-      await unchanged(git, status);
-      await overwritten(git, 'HEAD');
+      await unchanged(git, before);
+      await overwrites(git, await treeWrites(git, 'HEAD'), true);
       const saved = await saveChanges(git);
-      await git.change(['reset', '--hard', 'HEAD', '--']);
-      return { message: `Discarded uncommitted changes in ${plural(files.length, 'file')}.`, undo: saved && `git stash apply ${saved}` };
+      await git.change([...NO_RECURSE, 'reset', '--hard', 'HEAD', '--']);
+      const left = kept.length ? ` Work inside ${inline(kept)} was left as it was.` : '';
+      return { message: `Discarded uncommitted changes in ${plural(files.length, 'file')}.${left}`, undo: saved && `git stash apply --index ${saved}` };
     },
   };
 }
@@ -65,6 +46,7 @@ export async function clean(git: Git, chosen: string[]): Promise<Plan> {
   await ready(git);
   const now = new Set(await untrackedFiles(git)), files = chosen.filter(file => now.has(file));
   if (!files.length) { throw new Refused("There are no untracked files to delete."); }
+  const before = await snapshot(git, files);
   return {
     confirm: {
       question: `Delete ${plural(files.length, 'untracked file')} for good?`,
@@ -72,6 +54,7 @@ export async function clean(git: Git, chosen: string[]): Promise<Plan> {
       keep: 'Keep Files', go: `Delete ${plural(files.length, 'File')}`,
     },
     run: async () => {
+      await unchanged(git, before, files);
       for (let i = 0; i < files.length; i += 200) {
         await git.change(['--literal-pathspecs', '-c', 'clean.requireForce=true', 'clean', '--force', '--quiet', '--', ...files.slice(i, i + 200)]);
       }
@@ -81,13 +64,17 @@ export async function clean(git: Git, chosen: string[]): Promise<Plan> {
 }
 
 export async function stash(git: Git, message: string, untracked: boolean): Promise<Plan> {
-  const status = await ready(git), files = untracked ? status.files : tracked(status);
+  const status = await ready(git);
+  // A stash holds which commit a submodule is at, not what is in it.
+  const inside = status.files.filter(f => f.submodule && !f.staged && f.submodule[1] !== 'C').map(f => f.path);
+  const files = (untracked ? status.files.map(f => f.path) : tracked(status)).filter(file => !inside.includes(file));
   if (!status.head) { throw new Refused('Make a first commit before you stash.'); }
+  noIntentToAdd(status);
   if (!files.length) { throw new Refused('There is nothing to stash.'); }
   return {
     run: async () => {
-      await git.change(['stash', 'push', ...(untracked ? ['--include-untracked'] : []), ...(message ? [`--message=${message}`] : [])]);
-      return { message: `Stashed changes in ${plural(files.length, 'file')}.`, undo: 'git stash pop' };
+      await git.change([...NO_RECURSE, 'stash', 'push', ...(untracked ? ['--include-untracked'] : []), ...(message ? [`--message=${message}`] : [])]);
+      return { message: `Stashed changes in ${plural(files.length, 'file')}.`, undo: 'git stash pop --index' };
     },
   };
 }
@@ -99,13 +86,21 @@ async function find(git: Git, hash: string): Promise<Stash> {
   return found;
 }
 
+/** What bringing back a stash writes: what it changed, what it had staged, and the untracked files it holds. */
+async function stashWrites(git: Git, hash: string): Promise<Write[]> {
+  const untracked = (await git.read(['rev-parse', '--verify', '--quiet', `${hash}^3`], { allow: [1] })).trim();
+  return [...await diffWrites(git, `${hash}^1`, hash), ...await diffWrites(git, `${hash}^1`, `${hash}^2`), ...(untracked ? await treeWrites(git, untracked) : [])];
+}
+
 export async function applyStash(git: Git, hash: string, drop: boolean): Promise<Plan> {
   await readyAndClean(git, 'bring back a stash');
   const { message } = await find(git, hash);
+  await overwrites(git, await stashWrites(git, hash));
   return {
     run: async (): Promise<Done> => {
+      await overwrites(git, await stashWrites(git, hash));
       try {
-        await git.change(['stash', drop ? 'pop' : 'apply', `stash@{${(await find(git, hash)).index}}`]);
+        await git.change([...NO_RECURSE, 'stash', drop ? 'pop' : 'apply', `stash@{${(await find(git, hash)).index}}`]);
       } catch (error) {
         const conflicts = (await readStatus(git)).files.filter(f => f.conflict).map(f => f.path);
         if (!(error instanceof GitError) || !conflicts.length) { throw error; }

@@ -76,7 +76,7 @@ test('check out a branch, and stop when that would overwrite changes', async () 
   await refuses(branches.checkoutBranch(repo.git, 'main'), /already checked out/);
   await refuses(branches.checkoutBranch(repo.git, 'gone'), /no branch called gone/);
   repo.write('four.txt', 'mine');
-  await assert.rejects(act(branches.checkoutBranch(repo.git, 'side')), /four\.txt/);
+  await refuses(act(branches.checkoutBranch(repo.git, 'side')), /four\.txt/);
   assert.equal(read(repo, 'four.txt'), 'mine');
 });
 

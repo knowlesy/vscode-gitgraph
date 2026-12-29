@@ -13,6 +13,7 @@ import { targetOf } from './ui/pick';
 import { Repositories } from './ui/repositories';
 import { openDiff, Revisions } from './ui/revisions';
 import { onSettingsChange, setLineNote, settings } from './ui/settings';
+import * as show from './ui/show';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const repositories = new Repositories(), cache = new BlameCache(repositories);
@@ -32,7 +33,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const editor = vscode.window.activeTextEditor;
     const blamed = editor && await cache.at(editor.document, editor.selection.active.line);
     const target = blamed && lineTarget(blamed);
-    if (!target) { void vscode.window.showInformationMessage(blamed ? "This line isn't committed yet." : 'Open a file that is in a Git repository first.'); }
+    if (!target) { void show.info(blamed ? "This line isn't committed yet." : 'Open a file that is in a Git repository first.'); }
     return target;
   }
   const forLine = (run: (target: LineTarget) => unknown) => async (argument?: unknown): Promise<void> => {
@@ -40,10 +41,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const target = await lineOf(argument);
       if (target) { await run(target); }
     } catch (error) {
-      void vscode.window.showErrorMessage(`Git couldn't do that: ${error instanceof Error ? error.message : String(error)}`);
+      show.failed(error);
     }
   };
-  const command = (id: string, run: (argument?: unknown) => unknown): vscode.Disposable => vscode.commands.registerCommand(`ggraph.${id}`, run);
+  // A command that fails must not leave VS Code to show the error itself, because Git's words may be in it.
+  const command = (id: string, run: (argument?: unknown) => unknown): vscode.Disposable =>
+    vscode.commands.registerCommand(`ggraph.${id}`, async (argument?: unknown) => { try { await run(argument); } catch (error) { show.failed(error); } });
 
   context.subscriptions.push(
     repositories, history, graph, commit, new Revisions(repositories).register(), new BlameView(cache, repositories), { dispose: () => cache.clear() },
@@ -64,7 +67,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const editor = vscode.window.activeTextEditor, blamed = editor && await cache.at(editor.document, editor.selection.active.line);
       const number = blamed?.line && pullRequestNumber(blamed.line.commit.summary), repo = blamed && await findGitHubRepo(blamed.git);
       if (number && repo) { await vscode.env.openExternal(vscode.Uri.parse(pullRequestUrl(repo, number))); }
-      else { void vscode.window.showInformationMessage("This line's commit doesn't name a pull request on github.com."); }
+      else { void show.info("This line's commit doesn't name a pull request on github.com."); }
     }),
     command('markForCompare', argument => { const { hash } = targetOf(argument); if (hash) { graph.mark(hash); } }),
     command('copyHash', argument => { const { hash } = targetOf(argument); return hash && vscode.env.clipboard.writeText(hash); }),

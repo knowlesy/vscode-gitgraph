@@ -15,6 +15,7 @@ import { perform } from './perform';
 import { pickCommit, pickParent, pickPoint, pickRef, pickRemote, pickStash, Target, targetOf, typeName } from './pick';
 import { Repositories } from './repositories';
 import { settings } from './settings';
+import * as show from './show';
 
 type Action = (git: Git, target: Target) => Promise<unknown>;
 
@@ -24,7 +25,7 @@ export function registerActions(repositories: Repositories, current: () => Git |
   };
   const checkedOut = async (git: Git): Promise<string | undefined> => {
     const { branch } = await readStatus(git);
-    if (!branch) { void vscode.window.showWarningMessage('Check out a branch first. A commit is checked out now.'); }
+    if (!branch) { void show.warn('Check out a branch first. A commit is checked out now.'); }
     return branch;
   };
   const localBranch = async (git: Git, title: string, { name }: Target, keep?: (name: string) => boolean): Promise<string | undefined> =>
@@ -34,7 +35,7 @@ export function registerActions(repositories: Repositories, current: () => Git |
     createBranch: async (git, { hash }) => {
       const at = hash ?? await pickCommit(git, 'Create Branch: Starting Point', 'everywhere');
       const name = at && await typeName(`Create Branch at ${short(at)}`);
-      const how = name && await vscode.window.showQuickPick([{ label: 'Create and check out', checkout: true }, { label: 'Create only', checkout: false }], { title: `Create ${name}` });
+      const how = name && await show.pick([{ label: 'Create and check out', checkout: true }, { label: 'Create only', checkout: false }], { title: `Create ${name}` });
       if (at && name && how) { await act(git, () => branches.createBranch(git, name, at, how.checkout)); }
     },
     checkoutBranch: async (git, { name, kind }) => {
@@ -57,7 +58,7 @@ export function registerActions(repositories: Repositories, current: () => Git |
     },
     merge: async (git, target) => {
       const point = await pickPoint(git, 'Merge into Current Branch', target);
-      const how = point && await vscode.window.showQuickPick([
+      const how = point && await show.pick([
         { label: 'Merge', description: 'Moves the branch forward if no merge commit is needed', always: false },
         { label: 'Merge with a merge commit', description: 'Always records that a merge happened', always: true },
       ], { title: `Merge ${point.label}` });
@@ -69,7 +70,7 @@ export function registerActions(repositories: Repositories, current: () => Git |
     },
     reset: async (git, target) => {
       const hash = target.hash ?? await pickCommit(git, 'Move Current Branch to', 'everywhere');
-      const how = hash && await vscode.window.showQuickPick([
+      const how = hash && await show.pick([
         { label: 'Keep changes', description: 'mixed: the changes stay in your files', mode: 'mixed' as const },
         { label: 'Keep changes, staged', description: 'soft: the changes stay, ready to commit', mode: 'soft' as const },
         { label: 'Discard changes', description: 'hard: asks first', mode: 'hard' as const },
@@ -81,7 +82,7 @@ export function registerActions(repositories: Repositories, current: () => Git |
       const done = await act(git, signal => remotes.pull(git, { signal }), 'Pulling');
       if (!done?.diverged) { return; }
       const { ahead, behind, upstream } = done.diverged;
-      const how = await vscode.window.showQuickPick([
+      const how = await show.pick([
         { label: `Merge ${upstream}`, description: 'Joins both with a merge commit', merge: true },
         { label: `Rebase onto ${upstream}`, description: `Puts your ${plural(ahead, 'commit')} on top. Asks first`, merge: false },
       ], { title: `You have ${plural(ahead, 'new commit')} and ${upstream} has ${behind.toLocaleString('en')}. How should they be joined?` });
@@ -106,7 +107,7 @@ export function registerActions(repositories: Repositories, current: () => Git |
 
     addTag: async (git, target) => {
       const hash = target.hash ?? await pickCommit(git, 'Add Tag to', 'everywhere'), name = hash && await typeName(`Add Tag to ${short(hash)}`);
-      const message = name && await vscode.window.showInputBox({ title: `Tag ${name}`, prompt: 'Message. Leave it empty for a simple tag' });
+      const message = name && await show.input({ title: `Tag ${name}`, prompt: 'Message. Leave it empty for a simple tag' });
       if (hash && name && message !== undefined) { await act(git, () => commits.addTag(git, name, hash, message.trim())); }
     },
     deleteTag: async (git, target) => {
@@ -118,7 +119,7 @@ export function registerActions(repositories: Repositories, current: () => Git |
       if (!name) { return; }
       const remote = await pickRemote(git, `Push ${name} to`);
       if (remote) { await act(git, signal => remotes.pushTag(git, name, remote, { signal }), `Pushing ${name}`); }
-      else if (!(await readRemotes(git)).length) { void vscode.window.showWarningMessage('This repository has no remotes to push to.'); }
+      else if (!(await readRemotes(git)).length) { void show.warn('This repository has no remotes to push to.'); }
     },
 
     checkoutCommit: async (git, target) => {
@@ -145,19 +146,19 @@ export function registerActions(repositories: Repositories, current: () => Git |
     discardChanges: git => act(git, () => changes.discardChanges(git)),
     cleanFiles: async git => {
       const files = await changes.untrackedFiles(git);
-      if (!files.length) { void vscode.window.showInformationMessage('There are no untracked files to delete.'); return; }
-      const chosen = await vscode.window.showQuickPick(files.map(label => ({ label, picked: true })), {
-        canPickMany: true, title: 'Delete Untracked Files', placeHolder: 'Untick the files you want to keep',
+      if (!files.length) { void show.info('There are no untracked files to delete.'); return; }
+      const chosen = await show.pickMany(files.map(label => ({ label, picked: true })), {
+        title: 'Delete Untracked Files', placeHolder: 'Untick the files you want to keep',
       });
       if (chosen?.length) { await act(git, () => changes.clean(git, chosen.map(item => item.label))); }
     },
     stash: async git => {
       const { files } = await readStatus(git), untracked = files.filter(f => f.untracked).length;
-      const how = untracked ? await vscode.window.showQuickPick([
+      const how = untracked ? await show.pick([
         { label: 'Stash everything', description: `Including ${plural(untracked, 'untracked file')}`, all: true },
         { label: 'Stash tracked files only', all: false },
       ], { title: 'Stash Changes' }) : { all: false };
-      const message = how && await vscode.window.showInputBox({ title: 'Stash Changes', prompt: 'Message. You can leave it empty' });
+      const message = how && await show.input({ title: 'Stash Changes', prompt: 'Message. You can leave it empty' });
       if (how && message !== undefined) { await act(git, () => changes.stash(git, message.trim(), how.all)); }
     },
     applyStash: async (git, target) => {
@@ -181,12 +182,12 @@ export function registerActions(repositories: Repositories, current: () => Git |
   return Object.entries(actions).map(([id, run]) => vscode.commands.registerCommand(`ggraph.${id}`, async (argument?: unknown) => {
     const target = targetOf(argument), named = repositories.byRoot(target.root);
     // Never fall through to another repository when one was named.
-    if (target.root !== undefined && !named) { void vscode.window.showWarningMessage('That repository is no longer open, so nothing was done.'); return; }
-    if (target.badName) { void vscode.window.showWarningMessage("That name can't be used from here, so nothing was done. Use Git in a terminal."); return; }
+    if (target.root !== undefined && !named) { void show.warn('That repository is no longer open, so nothing was done.'); return; }
+    if (target.badName) { void show.warn("That name can't be used from here, so nothing was done. Use Git in a terminal."); return; }
     const git = named ?? current() ?? await repositories.choose();
     if (!git) { return; }
     try { await run(git, target); } catch (error) {
-      void vscode.window.showErrorMessage(`Git couldn't do that: ${error instanceof Error ? error.message : String(error)}`);
+      show.failed(error);
     }
   }));
 }

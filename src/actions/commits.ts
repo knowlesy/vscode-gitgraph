@@ -3,12 +3,18 @@
 import { nameProblem, short } from '../git/names';
 import { readCommit } from '../git/details';
 import { Git } from '../git/run';
-import { attempt, hashOf, isAncestor, Plan, ready, readyAndClean, Refused, word } from './plan';
+import { attempt, hashOf, isAncestor, leaving, Plan, ready, readyAndClean, Refused, word } from './plan';
+import { joinWrites, overwrites, snapshot, treeWrites, unchanged } from './safety';
 
 export async function checkoutCommit(git: Git, hash: string): Promise<Plan> {
   const status = await ready(git);
+  await overwrites(git, await treeWrites(git, hash));
+  const confirm = await leaving(git, status, hash), before = confirm && await snapshot(git);
   return {
+    confirm,
     run: async () => {
+      if (before) { await unchanged(git, before); }
+      await overwrites(git, await treeWrites(git, hash));
       await git.change(['checkout', '--detach', hash, '--']);
       return {
         message: `Checked out ${short(hash)}. You are not on a branch now, so create one before you commit.`,
@@ -30,6 +36,7 @@ export async function cherryPick(git: Git, hash: string, parent?: number): Promi
   const { parents, message } = await readCommit(git, hash), title = `${short(hash)} ${message.split('\n')[0]}`;
   if (await isAncestor(git, hash, status.head)) { throw new Refused(`${short(hash)} is already on ${status.branch ?? 'the commit you have checked out'}.`); }
   const option = parentOption(parents, parent);
+  await overwrites(git, await joinWrites(git, status.head, hash, parents[(parent ?? 1) - 1]));
   return {
     run: () => attempt(git, ['cherry-pick', ...option, hash],
       { message: `Cherry-picked ${title} onto ${status.branch ?? short(status.head)}.`, undo: `git reset --keep ${status.head}` }, `Cherry-picking ${short(hash)}`),
@@ -40,7 +47,8 @@ export async function revertCommit(git: Git, hash: string, parent?: number): Pro
   const status = await readyAndClean(git, 'revert');
   const { parents, message } = await readCommit(git, hash), title = `${short(hash)} ${message.split('\n')[0]}`;
   if (!await isAncestor(git, hash, status.head)) { throw new Refused(`${short(hash)} isn't on ${status.branch ?? 'the commit you have checked out'}, so there is nothing to revert.`); }
-  const option = parentOption(parents, parent);
+  const option = parentOption(parents, parent), undone = parents[(parent ?? 1) - 1];
+  if (undone) { await overwrites(git, await joinWrites(git, status.head, undone, hash)); }
   return {
     run: () => attempt(git, ['revert', '--no-edit', ...option, hash],
       { message: `Added a commit that undoes ${title}.`, undo: `git reset --keep ${status.head}` }, `Reverting ${short(hash)}`),

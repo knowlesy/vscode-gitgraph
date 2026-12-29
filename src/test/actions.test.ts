@@ -235,11 +235,11 @@ test('a hard reset never overwrites a file Git does not track', async () => {
   const { repo, two, one } = forked();
   repo.run('reset', '-q', '--hard', one);
   repo.write('two.txt', 'only copy');
-  await refuses(branches.resetBranch(repo.git, two, 'hard'), /would be overwritten[^]*two\.txt/);
+  await refuses(branches.resetBranch(repo.git, two, 'hard'), /^This would overwrite two\.txt\. Git doesn't track it,/);
   repo.run('reset', '-q', '--hard', two);
   repo.run('rm', '-q', '--cached', 'two.txt');
   repo.write('two.txt', 'only copy');
-  await refuses(changes.discardChanges(repo.git), /would be overwritten/);
+  await refuses(changes.discardChanges(repo.git), /^This would overwrite two\.txt\./);
   assert.equal(read(repo, 'two.txt'), 'only copy');
 });
 
@@ -249,7 +249,7 @@ test('hard reset and discard never overwrite ignored files, or what is in the wa
   repo.run('rm', '-q', '--cached', 'local.env');
   repo.commit('ignore it', '.gitignore', 'local.env\n');
   repo.write('local.env', 'mine\n');
-  await refuses(branches.resetBranch(repo.git, old, 'hard'), /aren't tracked by Git[^]*local\.env/);
+  await refuses(branches.resetBranch(repo.git, old, 'hard'), /^This would overwrite local\.env\. Git doesn't track it,/);
   assert.equal(read(repo, 'local.env'), 'mine\n');
 
   const other = new TestRepo();

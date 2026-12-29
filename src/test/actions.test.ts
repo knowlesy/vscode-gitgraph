@@ -370,8 +370,8 @@ test('a stash that conflicts is kept', async () => {
   const done = await act(changes.applyStash(repo.git, hash, true));
   assert.match(done.message, /conflicts to fix by hand: file\.txt\. The stash was kept/);
   assert.equal((await readStashes(repo.git)).length, 1);
-  undo(repo, done);
-  assert.equal(read(repo), 'changed since\n');
+  // An undo that resets would also throw away whatever is uncommitted by the time it is run.
+  assert.equal(done.undo, undefined);
 });
 
 test('check out a commit, cherry-pick and revert', async () => {

@@ -106,7 +106,6 @@ export async function applyStash(git: Git, hash: string, drop: boolean): Promise
         if (!(error instanceof GitError) || !conflicts.length) { throw error; }
         return {
           message: `"${message}" was applied, but ${plural(conflicts.length, 'file')} ${conflicts.length === 1 ? 'has' : 'have'} conflicts to fix by hand: ${inline(conflicts)}. The stash was kept.`,
-          undo: 'git reset --hard HEAD',
         };
       }
       return { message: `Brought back "${message}"${drop ? ' and removed the stash' : '. The stash was kept'}.`, ...(drop && { undo: `git stash store ${hash}` }) };

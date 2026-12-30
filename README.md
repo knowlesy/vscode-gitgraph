@@ -4,7 +4,7 @@ See who changed a line and why, browse the repository as a graph, and compare ve
 
 ![The graph of a repository, with coloured branches and one commit's details open](images/screenshots/graph.png)
 
-- **Blame:** a quiet note on the current line says who changed it and when, with the pull request number. Point at the line for why, and the commit.
+- **Blame:** a quiet note on the current line says who changed it and when, with the pull request number. Point at the line for links to the commit and its change. The hover can show the commit message too.
 - **Graph:** branches, merges, tags, stashes and uncommitted changes, for the whole repository, one folder or one file. Search it, filter it, and compare any two commits.
 - **File graph compare:** one file's versions, through renames, with two to four of them lined up side by side.
 - **Actions:** everyday work on branches, tags, commits and stashes. Anything that can lose work asks first and says exactly what will happen.
@@ -28,7 +28,7 @@ The Command Palette has four ways into the graph. "In" means the file in the edi
 
 **G Graph: Show File Graph Compare** puts versions of that file side by side. In the right-click menus, the two for a file are called **Show G Graph** and **Show G Graph Compare**.
 
-![Pointing at a line shows its author, commit and pull request, with links](images/screenshots/blame.png)
+![Pointing at a line shows its author, date and pull request, with links](images/screenshots/blame.png)
 
 ### Graph
 
@@ -120,7 +120,7 @@ Right-click something in the graph, or type **G Graph** in the Command Palette.
 | `ggraph.blame.lineNote` | `true` | Shows the note on the current line. |
 | `ggraph.blame.lineNoteShows` | author, date, pull request number | What the note shows. Can add the commit message. |
 | `ggraph.blame.hover` | `anywhere` | Where to point for the hover: `anywhere` on a line, only at the `note`, or `off`. |
-| `ggraph.blame.hoverShows` | everything | What the hover shows. |
+| `ggraph.blame.hoverShows` | author, date, pull request number, links | What the hover shows. Can add the commit's short hash and message. |
 
 ### Graph
 

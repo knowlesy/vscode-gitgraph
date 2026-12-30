@@ -611,17 +611,17 @@
             "markdownDescription": "What the hover shows.",
             "additionalProperties": false,
             "default": {
-              "commit": true,
+              "commit": false,
               "author": true,
               "date": true,
-              "message": true,
+              "message": false,
               "pullRequest": true,
               "links": true
             },
             "properties": {
               "commit": {
                 "type": "boolean",
-                "default": true,
+                "default": false,
                 "description": "The commit's short hash"
               },
               "author": {
@@ -636,7 +636,7 @@
               },
               "message": {
                 "type": "boolean",
-                "default": true,
+                "default": false,
                 "description": "The first line of the commit message"
               },
               "pullRequest": {

@@ -4,7 +4,7 @@
 
 First release.
 
-- A note on the current line saying who changed it and when, with the pull request number, and a hover that says why.
+- A note on the current line saying who changed it and when, with the pull request number, and a hover with links to the commit and its change.
 - A graph of branches, merges, tags, stashes and uncommitted changes, with search and comparison of any two commits. A button in the status bar opens it.
 - Filters for the graph: branches, tags, users, dates, files or folders, and pull request numbers.
 - A graph of one file, from a line's hover or **Show G Graph** in the file's menu, and of one folder, from **Show G Graph** in the folder's menu. Each goes up a folder at a time, and has filters of its own.

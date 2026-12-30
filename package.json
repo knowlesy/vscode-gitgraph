@@ -1,0 +1,752 @@
+{
+  "name": "vscode-ggraph",
+  "displayName": "G Graph",
+  "description": "See who changed a line and why, browse the repository as a graph, and compare versions of a file side by side.",
+  "version": "0.1.0",
+  "publisher": "knowlesy",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/knowlesy/vscode-gitgraph"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Visualization"
+  ],
+  "keywords": [
+    "git",
+    "graph",
+    "blame",
+    "history",
+    "file history",
+    "branches",
+    "pull request",
+    "compare",
+    "commits"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onWebviewPanel:ggraph.history"
+  ],
+  "extensionDependencies": [
+    "vscode.git"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Git reads each repository's own settings, which can name programs to run. Trust the folder to use blame, the graph and file graph compare."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Git needs the files to be on this computer."
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "ggraph.showGraph",
+        "title": "Show Repository Graph",
+        "category": "G Graph",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "ggraph.showFileHistory",
+        "title": "Show File Graph Compare",
+        "category": "G Graph",
+        "icon": "$(history)"
+      },
+      {
+        "command": "ggraph.showFolderGraph",
+        "title": "Show Folder Graph",
+        "category": "G Graph",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "ggraph.showParentFolderGraph",
+        "title": "Show Parent Folder Graph",
+        "category": "G Graph",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "ggraph.showFileGraph",
+        "title": "Show File Graph",
+        "category": "G Graph",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "ggraph.menuFileCompare",
+        "title": "Show G Graph Compare",
+        "category": "G Graph",
+        "icon": "$(history)"
+      },
+      {
+        "command": "ggraph.menuFileGraph",
+        "title": "Show G Graph",
+        "category": "G Graph",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "ggraph.menuFolderGraph",
+        "title": "Show G Graph",
+        "category": "G Graph",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "ggraph.openCommit",
+        "title": "Show Commit for This Line",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.openChange",
+        "title": "Show Change for This Line",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.showInGraph",
+        "title": "Show This Line's File in the Graph",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.openPullRequest",
+        "title": "Open Pull Request for This Line",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.toggleLineNote",
+        "title": "Toggle Note on the Current Line",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.createBranch",
+        "title": "Create Branch...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.checkoutBranch",
+        "title": "Check Out Branch...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.renameBranch",
+        "title": "Rename Branch...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.deleteBranch",
+        "title": "Delete Branch...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.deleteRemoteBranch",
+        "title": "Delete Remote Branch...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.merge",
+        "title": "Merge into Current Branch...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.rebase",
+        "title": "Rebase Current Branch onto...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.reset",
+        "title": "Move Current Branch Here (Reset)...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.fetch",
+        "title": "Fetch",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.pull",
+        "title": "Pull",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.push",
+        "title": "Push",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.forcePush",
+        "title": "Force Push with Lease...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.addTag",
+        "title": "Add Tag...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.deleteTag",
+        "title": "Delete Tag...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.pushTag",
+        "title": "Push Tag...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.checkoutCommit",
+        "title": "Check Out Commit...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.cherryPick",
+        "title": "Cherry-Pick...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.revert",
+        "title": "Revert Commit...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.dropCommit",
+        "title": "Drop Commit...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.discardChanges",
+        "title": "Discard Uncommitted Changes...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.cleanFiles",
+        "title": "Delete Untracked Files...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.stash",
+        "title": "Stash Changes...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.applyStash",
+        "title": "Apply Stash...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.popStash",
+        "title": "Pop Stash...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.dropStash",
+        "title": "Drop Stash...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.continueOperation",
+        "title": "Continue Merge, Rebase, Cherry-Pick or Revert",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.skipCommit",
+        "title": "Skip This Commit...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.abortOperation",
+        "title": "Abort Merge, Rebase, Cherry-Pick or Revert...",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.markForCompare",
+        "title": "Mark for Compare",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.copyHash",
+        "title": "Copy Hash",
+        "category": "G Graph"
+      },
+      {
+        "command": "ggraph.copyName",
+        "title": "Copy Name",
+        "category": "G Graph"
+      }
+    ],
+    "menus": {
+      "webview/context": [
+        {
+          "command": "ggraph.markForCompare",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
+          "group": "1_compare@1"
+        },
+        {
+          "command": "ggraph.checkoutCommit",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
+          "group": "2_branch@1"
+        },
+        {
+          "command": "ggraph.createBranch",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
+          "group": "2_branch@2"
+        },
+        {
+          "command": "ggraph.addTag",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
+          "group": "2_branch@3"
+        },
+        {
+          "command": "ggraph.cherryPick",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
+          "group": "3_apply@1"
+        },
+        {
+          "command": "ggraph.merge",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
+          "group": "3_apply@2"
+        },
+        {
+          "command": "ggraph.revert",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
+          "group": "3_apply@3"
+        },
+        {
+          "command": "ggraph.reset",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
+          "group": "4_rewrite@1"
+        },
+        {
+          "command": "ggraph.dropCommit",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
+          "group": "4_rewrite@2"
+        },
+        {
+          "command": "ggraph.copyHash",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'commit'",
+          "group": "9_copy@1"
+        },
+        {
+          "command": "ggraph.checkoutBranch",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch' && !current",
+          "group": "1_checkout@1"
+        },
+        {
+          "command": "ggraph.merge",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch' && !current",
+          "group": "2_join@1"
+        },
+        {
+          "command": "ggraph.rebase",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch' && !current",
+          "group": "2_join@2"
+        },
+        {
+          "command": "ggraph.pull",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch' && current",
+          "group": "3_remote@1"
+        },
+        {
+          "command": "ggraph.push",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch'",
+          "group": "3_remote@2"
+        },
+        {
+          "command": "ggraph.forcePush",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch' && replaceable",
+          "group": "3_remote@3"
+        },
+        {
+          "command": "ggraph.renameBranch",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch'",
+          "group": "4_change@1"
+        },
+        {
+          "command": "ggraph.deleteBranch",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch' && !current",
+          "group": "4_change@2"
+        },
+        {
+          "command": "ggraph.copyName",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'branch'",
+          "group": "9_copy@1"
+        },
+        {
+          "command": "ggraph.checkoutBranch",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'remote'",
+          "group": "1_checkout@1"
+        },
+        {
+          "command": "ggraph.merge",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'remote'",
+          "group": "2_join@1"
+        },
+        {
+          "command": "ggraph.rebase",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'remote'",
+          "group": "2_join@2"
+        },
+        {
+          "command": "ggraph.deleteRemoteBranch",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'remote' && replaceable",
+          "group": "4_change@1"
+        },
+        {
+          "command": "ggraph.copyName",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'remote'",
+          "group": "9_copy@1"
+        },
+        {
+          "command": "ggraph.checkoutCommit",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'tag'",
+          "group": "1_checkout@1"
+        },
+        {
+          "command": "ggraph.merge",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'tag'",
+          "group": "2_join@1"
+        },
+        {
+          "command": "ggraph.pushTag",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'tag'",
+          "group": "3_remote@1"
+        },
+        {
+          "command": "ggraph.deleteTag",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'tag'",
+          "group": "4_change@1"
+        },
+        {
+          "command": "ggraph.copyName",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'tag'",
+          "group": "9_copy@1"
+        },
+        {
+          "command": "ggraph.applyStash",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'stash'",
+          "group": "1_use@1"
+        },
+        {
+          "command": "ggraph.popStash",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'stash'",
+          "group": "1_use@2"
+        },
+        {
+          "command": "ggraph.markForCompare",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'stash'",
+          "group": "2_compare@1"
+        },
+        {
+          "command": "ggraph.dropStash",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'stash'",
+          "group": "4_change@1"
+        },
+        {
+          "command": "ggraph.copyHash",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'stash'",
+          "group": "9_copy@1"
+        },
+        {
+          "command": "ggraph.stash",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'changes'",
+          "group": "1_keep@1"
+        },
+        {
+          "command": "ggraph.discardChanges",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'changes'",
+          "group": "4_change@1"
+        },
+        {
+          "command": "ggraph.cleanFiles",
+          "when": "webviewId == 'ggraph.graph' && webviewSection == 'changes'",
+          "group": "4_change@2"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "ggraph.menuFileCompare",
+          "when": "resourceScheme == file && gitOpenRepositoryCount != 0",
+          "group": "3_ggraph@1"
+        },
+        {
+          "command": "ggraph.menuFileGraph",
+          "when": "resourceScheme == file && gitOpenRepositoryCount != 0",
+          "group": "3_ggraph@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "ggraph.menuFileCompare",
+          "when": "resourceScheme == file && !explorerResourceIsFolder && gitOpenRepositoryCount != 0",
+          "group": "3_compare@45"
+        },
+        {
+          "command": "ggraph.menuFileGraph",
+          "when": "resourceScheme == file && !explorerResourceIsFolder && gitOpenRepositoryCount != 0",
+          "group": "3_compare@46"
+        },
+        {
+          "command": "ggraph.menuFolderGraph",
+          "when": "resourceScheme == file && explorerResourceIsFolder && gitOpenRepositoryCount != 0",
+          "group": "3_compare@46"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "ggraph.menuFileCompare",
+          "when": "false"
+        },
+        {
+          "command": "ggraph.menuFileGraph",
+          "when": "false"
+        },
+        {
+          "command": "ggraph.menuFolderGraph",
+          "when": "false"
+        },
+        {
+          "command": "ggraph.markForCompare",
+          "when": "false"
+        },
+        {
+          "command": "ggraph.copyHash",
+          "when": "false"
+        },
+        {
+          "command": "ggraph.copyName",
+          "when": "false"
+        },
+        {
+          "command": "ggraph.showInGraph",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": [
+      {
+        "title": "General",
+        "order": 1,
+        "properties": {
+          "ggraph.dateFormat": {
+            "type": "string",
+            "enum": [
+              "relative",
+              "absolute"
+            ],
+            "default": "relative",
+            "enumDescriptions": [
+              "For example \"3 months ago\"",
+              "For example \"2026-01-31 14:05\""
+            ],
+            "description": "How dates are written.",
+            "order": 1
+          }
+        }
+      },
+      {
+        "title": "Line Blame",
+        "order": 2,
+        "properties": {
+          "ggraph.blame.lineNote": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show a quiet note at the end of the current line, saying who last changed it.",
+            "order": 1
+          },
+          "ggraph.blame.lineNoteShows": {
+            "type": "object",
+            "markdownDescription": "What the note at the end of the line shows.",
+            "additionalProperties": false,
+            "default": {
+              "author": true,
+              "date": true,
+              "message": false,
+              "pullRequest": true
+            },
+            "properties": {
+              "author": {
+                "type": "boolean",
+                "default": true,
+                "description": "Who wrote it"
+              },
+              "date": {
+                "type": "boolean",
+                "default": true,
+                "description": "When"
+              },
+              "message": {
+                "type": "boolean",
+                "default": false,
+                "description": "The first line of the commit message"
+              },
+              "pullRequest": {
+                "type": "boolean",
+                "default": true,
+                "description": "The pull request number, if the message has one"
+              }
+            },
+            "order": 2
+          },
+          "ggraph.blame.hover": {
+            "type": "string",
+            "enum": [
+              "anywhere",
+              "note",
+              "off"
+            ],
+            "default": "anywhere",
+            "enumDescriptions": [
+              "Anywhere on a line",
+              "Only past the end of a line, where the note is",
+              "Never"
+            ],
+            "description": "Where to point to see the full story of a line.",
+            "order": 3
+          },
+          "ggraph.blame.hoverShows": {
+            "type": "object",
+            "markdownDescription": "What the hover shows.",
+            "additionalProperties": false,
+            "default": {
+              "commit": false,
+              "author": true,
+              "date": true,
+              "message": false,
+              "pullRequest": true,
+              "links": true
+            },
+            "properties": {
+              "commit": {
+                "type": "boolean",
+                "default": false,
+                "description": "The commit's short hash"
+              },
+              "author": {
+                "type": "boolean",
+                "default": true,
+                "description": "Who wrote it"
+              },
+              "date": {
+                "type": "boolean",
+                "default": true,
+                "description": "When"
+              },
+              "message": {
+                "type": "boolean",
+                "default": false,
+                "description": "The first line of the commit message"
+              },
+              "pullRequest": {
+                "type": "boolean",
+                "default": true,
+                "description": "The pull request number, if the message has one"
+              },
+              "links": {
+                "type": "boolean",
+                "default": true,
+                "description": "Links to the details, the change and the graph"
+              }
+            },
+            "order": 4
+          }
+        }
+      },
+      {
+        "title": "Graph",
+        "order": 3,
+        "properties": {
+          "ggraph.graph.order": {
+            "type": "string",
+            "enum": [
+              "date",
+              "topology"
+            ],
+            "default": "date",
+            "enumDescriptions": [
+              "Newest first",
+              "Each branch's commits together"
+            ],
+            "description": "The order of commits in the graph. A commit is always above its parents.",
+            "order": 1
+          },
+          "ggraph.graph.shows": {
+            "type": "object",
+            "markdownDescription": "What the graph shows besides local branches.",
+            "additionalProperties": false,
+            "default": {
+              "remoteBranches": true,
+              "tags": true,
+              "stashes": true,
+              "uncommittedChanges": true
+            },
+            "properties": {
+              "remoteBranches": {
+                "type": "boolean",
+                "default": true,
+                "description": "Remote branches"
+              },
+              "tags": {
+                "type": "boolean",
+                "default": true,
+                "description": "Tags"
+              },
+              "stashes": {
+                "type": "boolean",
+                "default": true,
+                "description": "Stashes"
+              },
+              "uncommittedChanges": {
+                "type": "boolean",
+                "default": true,
+                "description": "Uncommitted changes, as the top row"
+              }
+            },
+            "order": 2
+          },
+          "ggraph.statusBar": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show a button in the status bar that opens the graph of the whole repository.",
+            "order": 3
+          }
+        }
+      },
+      {
+        "title": "Remotes and GitHub",
+        "order": 4,
+        "properties": {
+          "ggraph.fetch.prune": {
+            "type": "boolean",
+            "default": false,
+            "description": "When fetching, also remove remote branches from the graph that no longer exist on the remote.",
+            "order": 1
+          },
+          "ggraph.github.lookup": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "markdownDescription": "Look up pull requests on GitHub, to show their title, state, author, description and files with a commit's details, and to filter the graph by their labels and list them as open, draft, merged or closed. Uses VS Code's GitHub sign-in, and asks before signing in. Sends only the repository's name, and a commit, pull request or page number, and only to `api.github.com`. Off means no network use at all, apart from fetch, pull and push.",
+            "order": 2
+          }
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "clean": "node -e \"fs.rmSync('out', { recursive: true, force: true })\"",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test out/test/*.test.js",
+    "package": "npm run clean && npm run compile && vsce package",
+    "example": "node examples/make-demo.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^18.0.0",
+    "@types/vscode": "1.85.0",
+    "@vscode/vsce": "^4.1.1",
+    "typescript": "^5.4.0"
+  }
+}

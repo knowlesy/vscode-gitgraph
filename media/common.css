@@ -1,0 +1,58 @@
+/* The eight lane colours. A colour only tells lanes apart. Shapes, words and position carry the meaning. */
+body {
+  --c0: #0b62c4; --c1: #b8257a; --c2: #0b7a68; --c3: #a05a00; --c4: #6b45c9; --c5: #3d7a12; --c6: #b8421a; --c7: #0a6f96; --on-colour: #ffffff;
+  --plus: #2a7a2a; --minus: #b3261e;
+}
+body.vscode-dark, body.vscode-high-contrast:not(.vscode-high-contrast-light) {
+  --c0: #6cb2ff; --c1: #ff86c8; --c2: #4fd6be; --c3: #f2b84b; --c4: #b79bff; --c5: #97d667; --c6: #ff9a6e; --c7: #66cdf0; --on-colour: #0b0e12;
+  --plus: #7fd08a; --minus: #ff9b93;
+}
+.c0 { --colour: var(--c0); } .c1 { --colour: var(--c1); } .c2 { --colour: var(--c2); } .c3 { --colour: var(--c3); }
+.c4 { --colour: var(--c4); } .c5 { --colour: var(--c5); } .c6 { --colour: var(--c6); } .c7 { --colour: var(--c7); }
+
+body {
+  --edge: var(--vscode-panel-border, var(--vscode-contrastBorder, #8885));
+  --raised: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  --soft: var(--vscode-descriptionForeground);
+  --hover: var(--vscode-list-hoverBackground, #8882);
+  --mono: var(--vscode-editor-font-family, monospace);
+  height: 100vh; margin: 0; padding: 0; overflow: hidden;
+  color: var(--vscode-foreground); background: var(--vscode-editor-background);
+  font: var(--vscode-font-size) / 1.45 var(--vscode-font-family);
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.5; }
+:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+code { font-family: var(--mono); color: inherit; }
+.soft { color: var(--soft); }
+.warning { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
+.icon { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.plain, .quiet { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--edge); border-radius: 5px; background: transparent; white-space: nowrap; }
+.quiet { padding: 3px; border-color: transparent; }
+.plain:hover:enabled, .quiet:hover:enabled { background: var(--vscode-toolbar-hoverBackground, var(--hover)); }
+.link { padding: 0; border: 0; background: none; color: var(--vscode-textLink-foreground); text-align: left; }
+.link:hover { text-decoration: underline; }
+
+.avatar {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
+  background: color-mix(in srgb, var(--colour) 24%, transparent); color: var(--vscode-foreground); font-size: 9.5px; font-weight: 600; letter-spacing: 0.02em;
+}
+.lane { fill: none; stroke: var(--colour); stroke-width: 2; }
+.dot { fill: var(--colour); stroke: var(--vscode-editor-background); stroke-width: 1.5; }
+.dot.open { fill: var(--vscode-editor-background); stroke: var(--colour); stroke-width: 2; }
+.dashed { stroke-dasharray: 3 2.5; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 220px; padding: 0 7px 0 4px; border: 1px solid color-mix(in srgb, var(--colour, var(--soft)) 60%, transparent); border-radius: 10px;
+  background: color-mix(in srgb, var(--colour, var(--soft)) 14%, transparent); color: var(--vscode-foreground); font-size: 0.9em; line-height: 18px; white-space: nowrap;
+}
+.chip span { overflow: hidden; text-overflow: ellipsis; }
+.chip .icon { width: 13px; height: 13px; }
+.chip.tag { border-radius: 3px; }
+.chip.remote { border-style: dashed; }
+.vscode-high-contrast .avatar { border: 1px solid var(--vscode-contrastBorder); }

@@ -6,10 +6,13 @@ import * as vscode from 'vscode';
 export interface Page { /** The id of the element the page draws into. */ id: string; title: string; scripts: string[]; styles: string[] }
 
 export function openPage(
-  extension: vscode.Uri, viewType: string, page: Page, column: vscode.ViewColumn | { viewColumn: vscode.ViewColumn; preserveFocus?: boolean },
+  extension: vscode.Uri, viewType: string, page: Page, column: vscode.ViewColumn | { viewColumn: vscode.ViewColumn; preserveFocus?: boolean } | vscode.WebviewPanel,
 ): vscode.WebviewPanel {
   const media = vscode.Uri.joinPath(extension, 'media');
-  const panel = vscode.window.createWebviewPanel(viewType, page.title, column, { enableScripts: true, localResourceRoots: [media] });
+  const options = { enableScripts: true, localResourceRoots: [media] };
+  // A panel that VS Code brought back after a reload is filled in again.
+  const panel = typeof column === 'object' && 'webview' in column ? column : vscode.window.createWebviewPanel(viewType, page.title, column, options);
+  panel.webview.options = options;
   panel.iconPath = vscode.Uri.joinPath(extension, 'images', 'icon.png');
   const { webview } = panel, nonce = randomBytes(16).toString('base64');
   const file = (name: string): vscode.Uri => webview.asWebviewUri(vscode.Uri.joinPath(media, name));

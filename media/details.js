@@ -23,7 +23,7 @@ function createDetails(target, actions = {}) {
         el('span', { class: 'counts' }, ...counts(f))),
       el('span', { class: 'tools' },
         button('open', 'Open the file as it is now', file('open', f.path), { quiet: true }),
-        button('history', 'Show file history', file('history', f.path), { quiet: true }),
+        button('history', 'Show File Graph Compare', file('history', f.path), { quiet: true }),
         button('copy', 'Copy path', file('copy', f.path), { quiet: true })));
   }
 

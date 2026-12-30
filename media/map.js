@@ -6,8 +6,8 @@ function createMap(scroller, pieces) {
   const map = el('div', { id: 'map', 'aria-hidden': 'true', title: 'All changes. Click to go there' }), range = el('b');
   const LEAST = 3;
 
-  /** `lanes` are the versions other than the base. */
-  function draw(hunks, lanes) {
+  /** `lanes` are the columns other than the base, and `slots` gives each column's letter, which gives its colour. */
+  function draw(hunks, lanes, slots) {
     const total = scroller.scrollHeight || 1, tall = map.clientHeight || 1, marks = lanes.map(() => []), list = pieces();
     // Read once for each block of rows. A row out of view has no height of its own until it is scrolled to.
     const boxes = list.map(piece => ({ ...piece, top: piece.node.offsetTop, height: piece.node.offsetHeight }));
@@ -23,7 +23,7 @@ function createMap(scroller, pieces) {
       }
     }
     map.replaceChildren(range, ...marks.flatMap((lane, i) => lane.map(([top, bottom]) => {
-      const mark = el('i', { class: `l${lanes[i]} lane${i}` });
+      const mark = el('i', { class: `l${slots[lanes[i]]} lane${i}` });
       mark.style.top = `${top}px`;
       mark.style.height = `${bottom - top}px`;
       return mark;

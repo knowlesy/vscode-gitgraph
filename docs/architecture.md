@@ -11,7 +11,7 @@ flowchart LR
   end
   subgraph ui [src/ui: the only code that uses the vscode API]
     blameView
-    windows[graph, commit and<br>history windows]
+    windows[graph, commit and<br>compare windows]
     commands[actionCommands, perform]
   end
   subgraph logic [Plain TypeScript, tested without VS Code]
@@ -41,7 +41,7 @@ flowchart LR
 | `src/compare` | Lines up two to four versions against a base, using the matching lines that `git diff` reports. |
 | `src/github` | Reads pull request numbers from messages and addresses from remotes. `lookup.ts` is the only code that uses the network. |
 | `src/ui` | Connects the rest to VS Code. `messages.ts` checks every message a page sends. |
-| `media` | The pages. They hold no logic about Git, and add all content as text. |
+| `media` | The pages. They hold no logic about Git, and add all content as text. `picks.js` decides which version has which letter, and the tests load it too. |
 
 ## Decisions
 
@@ -54,6 +54,8 @@ flowchart LR
 - **A graph with commits left out has to be read to the end before it is drawn,** because the nearest kept ancestor of a commit can be anywhere below it. The list of commits is kept, so the next filter doesn't read it again.
 - **The page numbers its changes to the filters,** and every one is answered with what is now in use, so the buttons can't show a filter that isn't on.
 - **A folder's graph is the whole graph narrowed to the commits that changed the folder,** and a filtered file's graph is narrowed to the file's history. So it covers every branch, unlike a file's graph, which follows the file's earlier names back from what is checked out.
+- **A version keeps its letter until it is removed.** The letter is its place among four, so the columns are in letter order, not in age order. After a reload the page hands back the file's address and its choices, and the file must be in an open repository.
+- **A right-click menu shows its command's title,** so the menus have commands of their own, which the Command Palette leaves out.
 - **The page can't name a folder.** It only asks to go up, and the extension works out where that is.
 - **Selecting side by side is done by the page.** The browser would select across versions, and folded lines aren't in the page. So only one version can be selected at a time, and the text to copy comes from the comparison itself.
 - **Actions on one repository run one at a time.** A question is asked from a snapshot: the checked-out commit, the merge or rebase in progress, and each changed file's contents. All of it must still match when it is answered.

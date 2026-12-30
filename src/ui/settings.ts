@@ -15,7 +15,7 @@ const parts = <K extends string>(name: string, defaults: Parts<K>): Parts<K> => 
 
 export const settings = {
   lineNote: () => get('blame.lineNote', true),
-  lineNoteShows: () => parts<NotePart>('blame.lineNoteShows', { author: true, date: true, message: true, pullRequest: false }),
+  lineNoteShows: () => parts<NotePart>('blame.lineNoteShows', { author: true, date: true, message: false, pullRequest: true }),
   hover: () => get<'anywhere' | 'note' | 'off'>('blame.hover', 'anywhere'),
   hoverShows: () => parts<HoverPart>('blame.hoverShows', { commit: true, author: true, date: true, message: true, pullRequest: true, links: true }),
   order: () => get<Order>('graph.order', 'date'),

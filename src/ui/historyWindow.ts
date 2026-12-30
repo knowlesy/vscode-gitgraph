@@ -57,7 +57,30 @@ export class HistoryWindow {
     if (!target || !file) { void show.info('Open a file that is in a Git repository first.'); return; }
     const key = target.toString(), existing = this.open.get(key);
     if (existing) { existing.reveal(); return; }
-    this.open.set(key, new FileWindow(this.extension, this.repositories, target, file, () => this.open.delete(key)));
+    this.add(target, file);
+  }
+
+  /** Brings back a comparison after the window is reloaded. The page has kept the file's address and the chosen versions. */
+  async restore(panel: vscode.WebviewPanel, state: unknown): Promise<void> {
+    const address = (state as { file?: unknown } | undefined)?.file, target = typeof address === 'string' ? vscode.Uri.parse(address) : undefined;
+    const file = target && await this.opened(target);
+    if (!target || !file || this.open.has(target.toString())) { panel.dispose(); return; }
+    this.add(target, file, panel);
+  }
+
+  /** The file in its repository, which VS Code may still be opening. */
+  private async opened(uri: vscode.Uri): Promise<FileInRepository | undefined> {
+    for (let tries = 0; tries < 50; tries++) {
+      const file = this.repositories.forFile(uri);
+      if (file) { return file; }
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    return undefined;
+  }
+
+  private add(target: vscode.Uri, file: FileInRepository, panel?: vscode.WebviewPanel): void {
+    const key = target.toString();
+    this.open.set(key, new FileWindow(this.extension, this.repositories, target, file, () => this.open.delete(key), panel));
   }
 
   dispose(): void { [...this.open.values()].forEach(window => window.dispose()); }
@@ -79,11 +102,11 @@ class FileWindow {
   /** The last comparison sent, so that a refresh that changes nothing leaves the page and what is selected in it alone. */
   private sent = { id: 0, key: '' };
 
-  constructor(extension: vscode.Uri, repositories: Repositories, private readonly uri: vscode.Uri, private readonly file: FileInRepository, onClose: () => void) {
+  constructor(extension: vscode.Uri, repositories: Repositories, private readonly uri: vscode.Uri, private readonly file: FileInRepository, onClose: () => void, panel?: vscode.WebviewPanel) {
     this.git = file.git;
     this.panel = openPage(extension, 'ggraph.history', {
-      id: 'history-app', title: `History: ${path.posix.basename(file.path)}`, scripts: ['common.js', 'lanes.js', 'map.js', 'select.js', 'history.js'], styles: ['common.css', 'history.css'],
-    }, vscode.ViewColumn.Active);
+      id: 'history-app', title: `G Graph Compare: ${path.posix.basename(file.path)}`, scripts: ['common.js', 'lanes.js', 'map.js', 'select.js', 'picks.js', 'history.js'], styles: ['common.css', 'history.css'],
+    }, panel ?? vscode.ViewColumn.Active);
     this.panel.webview.onDidReceiveMessage((value: unknown) => {
       const message = parseHistoryMessage(value);
       if (message) { this.receive(message).catch(error => this.fail(error)); }
@@ -139,7 +162,7 @@ class FileWindow {
       ...commit, when: commit.date ? settings.date(commit.date) : '', stamp: commit.date ? stamp(commit.date) : '', kind: commit.hash === WORKING_TREE ? 'changes' : 'commit', ...lanes.place(commit.hash, commit.parents),
     }));
     void this.panel.webview.postMessage({
-      type: 'versions', name: this.file.path, rows, limit: history.capped ? MAX_COMMITS : 0, commits: history.commits.length,
+      type: 'versions', name: this.file.path, uri: this.uri.toString(), rows, limit: history.capped ? MAX_COMMITS : 0, commits: history.commits.length,
     });
   }
 

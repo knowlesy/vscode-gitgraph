@@ -48,6 +48,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const command = (id: string, run: (argument?: unknown) => unknown): vscode.Disposable =>
     vscode.commands.registerCommand(`ggraph.${id}`, async (argument?: unknown) => { try { await run(argument); } catch (error) { show.failed(error); } });
 
+  // Registered before anything is awaited, so that a reloaded window finds it.
+  context.subscriptions.push(vscode.window.registerWebviewPanelSerializer('ggraph.history', { deserializeWebviewPanel: (panel, state) => history.restore(panel, state) }));
   context.subscriptions.push(
     repositories, history, graph, commit, new Revisions(repositories).register(), new BlameView(cache, repositories), { dispose: () => cache.clear() },
     ...registerActions(repositories, () => graph.current),
@@ -56,6 +58,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     command('showParentFolderGraph', () => graph.openParentFolder()),
     command('showFileHistory', uri => showHistory(uri as vscode.Uri | undefined)),
     command('showFileGraph', uri => graph.openFile(uri instanceof vscode.Uri ? uri : undefined)),
+    // The right-click menus have commands of their own, because a menu shows its command's title.
+    command('menuFileGraph', uri => graph.openFile(uri instanceof vscode.Uri ? uri : undefined)),
+    command('menuFolderGraph', uri => graph.openFolder(uri instanceof vscode.Uri ? uri : undefined)),
+    command('menuFileCompare', uri => showHistory(uri as vscode.Uri | undefined)),
     command('toggleLineNote', () => setLineNote(!settings.lineNote())),
     command('openCommit', forLine(({ root, hash }) => { const git = repositories.byRoot(root); if (git) { commit.show(git, hash); } })),
     command('showInGraph', forLine(({ root, hash, file }) => graph.open(repositories.byRoot(root), { hash, file, details: false }))),

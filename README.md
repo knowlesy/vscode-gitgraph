@@ -4,9 +4,9 @@ See who changed a line and why, browse the repository as a graph, and compare ve
 
 ![The graph of a repository, with coloured branches and one commit's details open](images/screenshots/graph.png)
 
-- **Blame:** a quiet note on the current line says who changed it, when and why. Point at the line for the commit and pull request.
+- **Blame:** a quiet note on the current line says who changed it and when, with the pull request number. Point at the line for why, and the commit.
 - **Graph:** branches, merges, tags, stashes and uncommitted changes, for the whole repository, one folder or one file. Search it, filter it, and compare any two commits.
-- **File history:** one file's versions, through renames, with two to four of them lined up side by side.
+- **File graph compare:** one file's versions, through renames, with two to four of them lined up side by side.
 - **Actions:** everyday work on branches, tags, commits and stashes. Anything that can lose work asks first and says exactly what will happen.
 
 ## Use it
@@ -14,8 +14,8 @@ See who changed a line and why, browse the repository as a graph, and compare ve
 1. Open a folder that is in a Git repository. The note appears on the line you are on.
 2. Point at the line, and choose **Details**, **Change** or **Graph**.
 3. For the whole repository, click **Graph** in the status bar, or run **G Graph: Show Repository Graph** from the Command Palette.
-4. For one file, right-click it and choose **Show File History Compare** or **Show File Graph**.
-5. For one folder, right-click it and choose **Show Folder Graph**.
+4. For one file, right-click it or its tab, and choose **Show G Graph** or **Show G Graph Compare**.
+5. For one folder, right-click it and choose **Show G Graph**.
 
 The Command Palette has four ways into the graph. "In" means the file in the editor that is in front.
 
@@ -25,6 +25,8 @@ The Command Palette has four ways into the graph. "In" means the file in the edi
 | **G Graph: Show Folder Graph** | the folder that the file is in |
 | **G Graph: Show Parent Folder Graph** | the next folder up from that one |
 | **G Graph: Show File Graph** | the file |
+
+**G Graph: Show File Graph Compare** puts versions of that file side by side. In the right-click menus, the two for a file are called **Show G Graph** and **Show G Graph Compare**.
 
 ![Pointing at a line shows its author, commit and pull request, with links](images/screenshots/blame.png)
 
@@ -65,13 +67,15 @@ The menus on commits and branches are the same as in the whole graph, and they s
 
 Both have the same filters as the whole graph, except that a file's graph has no **Files** filter. Each list offers only what occurs in the history of that file or folder. These filters start empty and are not remembered, so they never change another graph. In a file's graph, choosing branches or tags shows the file's history on those.
 
-### File history
+### File graph compare
 
 ![Three versions of one file side by side, with the lines that differ from the base marked](images/screenshots/file-history.png)
 
 It opens on the newest version next to the one before it. If the file has changes that aren't committed, saved or not, they are the newest version.
 
-Click a version to see what it changed. Add up to four with **+** or **Space**, and press **B** to make one the base that the others are compared with. **Left** and **Right** move all of them to the older or newer version, and **N** and **P** step through the changes.
+Click a version, or use **+** or **Space**, to add it, up to four. A click never removes one: click its letter for that. To see what one version changed, select it and press **Enter**, which starts again with the one before it as A and it as B. Press **B** to make one the base that the others are compared with. **Left** and **Right** move all of them to the older or newer version, and **N** and **P** step through the changes.
+
+A version keeps its letter, colour and column until you remove it. One that you add takes the first free letter, whether it is older or newer than the rest. The base only changes when you make another version the base or remove it, and then the lowest letter left is the base. All this stays when the file or its commits change, and after the window is reloaded.
 
 | You see | It means |
 | --- | --- |
@@ -114,7 +118,7 @@ Right-click something in the graph, or type **G Graph** in the Command Palette.
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `ggraph.blame.lineNote` | `true` | Shows the note on the current line. |
-| `ggraph.blame.lineNoteShows` | author, date, message | What the note shows. Can add the pull request number. |
+| `ggraph.blame.lineNoteShows` | author, date, pull request number | What the note shows. Can add the commit message. |
 | `ggraph.blame.hover` | `anywhere` | Where to point for the hover: `anywhere` on a line, only at the `note`, or `off`. |
 | `ggraph.blame.hoverShows` | everything | What the hover shows. |
 
@@ -150,9 +154,9 @@ Nothing else uses the network, apart from fetch, pull and push when you run them
 - Git can't ask for a password from here. Set up a credential helper or an SSH agent for remotes that need one.
 - The graph shows the newest 100,000 commits, and draws up to 15 branches side by side. Any more share the last column.
 - Selecting everything in a version of 20,000 changed lines can take a few seconds.
-- File history shows the newest 1,000 versions. Versions over 20,000 lines or 5 MB, and files that aren't text, can't be shown side by side.
-- File History Compare reads text that isn't UTF-8 as Western European. When two versions have the same text but different bytes, it says it is an encoding difference.
-- If an unrelated file once had the same name as this one and was merged in, it can appear in the history.
+- File graph compare shows the newest 1,000 versions. Versions over 20,000 lines or 5 MB, and files that aren't text, can't be shown side by side.
+- File graph compare reads text that isn't UTF-8 as Western European. When two versions have the same text but different bytes, it says it is an encoding difference.
+- If an unrelated file once had the same name as this one and was merged in, it can appear in the file's versions.
 - There is no blame for files over 100,000 lines. Unsaved edits to a file that isn't UTF-8 can show as not committed.
 - Git overwrites whatever is in the way of the files it writes. So reset, discard, check out, merge, rebase, drop, cherry-pick, revert, pull, abort, skip, continue and bringing back a stash refuse first, and name it: an ignored or untracked file, one whose name differs only in letter case, or one in another repository inside this one. A refusal can be more careful than it needs to be.
 - Discard and reset don't reach into submodules, even with `submodule.recurse` on. What is inside stays.

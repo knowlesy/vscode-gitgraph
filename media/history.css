@@ -45,7 +45,7 @@ mark { border-radius: 2px; background: color-mix(in srgb, var(--file) var(--mark
 
 /* Only the version last clicked in can be selected, so a selection can't run into the others. */
 #history-app { user-select: none; }
-#grid[data-side="0"] .l0 > .text, #grid[data-side="1"] .l1 > .text, #grid[data-side="2"] .l2 > .text, #grid[data-side="3"] .l3 > .text { user-select: text; cursor: text; }
+#grid[data-side="0"] .cell:nth-child(1) > .text, #grid[data-side="1"] .cell:nth-child(2) > .text, #grid[data-side="2"] .cell:nth-child(3) > .text, #grid[data-side="3"] .cell:nth-child(4) > .text { user-select: text; cursor: text; }
 .text::selection, .text *::selection { background: var(--vscode-editor-selectionBackground, Highlight); color: var(--vscode-editor-selectionForeground, var(--strong)); }
 
 #map { position: relative; flex: none; width: 40px; border-left: 1px solid var(--edge); background: var(--raised); cursor: pointer; }

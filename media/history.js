@@ -7,8 +7,8 @@
   const LETTERS = 'ABCD';
   const NOW = 'working-tree';
   const app = document.getElementById('history-app');
-  /** `picks` are the chosen versions, oldest first. `base` is one of them. `opening` lasts until the user chooses some. */
-  const state = Object.assign({ picks: [], base: null, change: 0, opening: true }, host.getState());
+  /** `slots` hold the chosen versions by letter, as `picks.js` says. `base` is one of them. `opening` lasts until the user chooses some. */
+  const state = Object.assign({ slots: [null, null, null, null], base: null, change: 0, opening: true }, host.getState());
   const save = () => host.setState(state);
   let versions = [], shown = null, unfolded = new Set(), active = 0, pieces = [];
   /** The row each drawn line belongs to. */
@@ -27,12 +27,13 @@
     el('header', { id: 'head' }, title, el('span', { class: 'group' }, older, newer),
       el('span', { class: 'group' }, button('up', 'Previous change', () => step(-1), { quiet: true }), button('down', 'Next change', () => step(1), { quiet: true }), position), note),
     el('div', { id: 'body' }, items, grid, map.node),
-    el('footer', {}, ...[['← →', 'older, newer'], ['Space', 'add or remove a version, up to four'], ['B', 'make it the base'], ['N P', 'next, previous change']]
+    el('footer', {}, ...[['← →', 'older, newer'], ['Space', 'add or remove a version, up to four'], ['B', 'make it the base'], ['Enter', 'compare with the one before'], ['N P', 'next, previous change']]
       .flatMap(([key, what]) => [el('kbd', { text: key }), el('span', { text: what })])));
 
   const place = hash => versions.findIndex(v => v.hash === hash);
-  const letter = hash => LETTERS[state.picks.indexOf(hash)];
-  const badge = hash => el('span', { class: `badge l${state.picks.indexOf(hash)}${hash === state.base ? ' fill' : ''}`, 'aria-hidden': 'true', text: letter(hash) });
+  /** The chosen versions in letter order, which is the order of the columns. */
+  const chosen = () => picks.chosen(state.slots);
+  const badge = (slot, base) => el('span', { class: `badge l${slot}${base ? ' fill' : ''}`, 'aria-hidden': 'true', text: LETTERS[slot] });
   const nameOf = v => (v.hash === NOW ? 'Now' : shortHash(v.hash));
 
   function drawVersions() {
@@ -42,27 +43,26 @@
     lines.setAttribute('height', versions.length * ROW);
     drawLanes(lines, i => versions[i], 0, versions.length, ROW);
     items.replaceChildren(lines, ...versions.map((v, i) => {
-      const picked = state.picks.includes(v.hash);
+      const slot = state.slots.indexOf(v.hash), picked = slot >= 0;
       return el('div', {
         class: `version${picked ? ' picked' : ''}${i === active ? ' active' : ''}`, role: 'option', id: `version-${i}`, 'aria-selected': String(picked),
-        'aria-label': [picked && `${letter(v.hash)}${v.hash === state.base ? ', the base' : ''}`, v.subject, v.author, v.when, nameOf(v)].filter(Boolean).join(', '),
+        'aria-label': [picked && `${LETTERS[slot]}${v.hash === state.base ? ', the base' : ''}`, v.subject, v.author, v.when, nameOf(v)].filter(Boolean).join(', '),
         title: v.author ? `${v.author}, ${v.stamp}` : v.subject,
       },
       el('span', { class: 'words' }, el('span', { class: 'subject', text: v.subject || '(no message)' }),
         el('span', { class: 'soft', text: [v.author, v.when].filter(Boolean).join(', ') || 'the file as it is now' })),
       el('button', { type: 'button', tabindex: -1, class: 'tick', 'aria-label': picked ? 'Remove from the comparison' : 'Add to the comparison', title: picked ? 'Remove from the comparison' : 'Add to the comparison', on: { click: e => { e.stopPropagation(); active = i; toggle(v.hash); } } },
-        picked ? badge(v.hash) : el('span', { class: 'badge empty', text: '+' })));
+        picked ? badge(slot, v.hash === state.base) : el('span', { class: 'badge empty', text: '+' })));
     }));
     items.setAttribute('aria-activedescendant', `version-${active}`);
-    const at = state.picks.map(place);
+    const at = chosen().map(place);
     older.disabled = !at.length || Math.max(...at) >= versions.length - 1;
     newer.disabled = !at.length || Math.min(...at) <= 0;
   }
 
-  /** Oldest first, so A is always the oldest. The base stays the same version unless it was removed. */
-  function choose(hashes, base) {
-    state.picks = [...hashes].sort((a, b) => place(b) - place(a));
-    state.base = state.picks.includes(base) ? base : state.picks[0] ?? null;
+  function choose(next) {
+    state.slots = next.slots;
+    state.base = next.base;
     state.change = 0;
     unfolded = new Set();
     save();
@@ -70,35 +70,39 @@
     compare();
   }
   function compare() {
-    if (state.picks.length) { host.postMessage({ type: 'compare', versions: state.picks, base: state.base, has: shown?.id }); }
+    // Without `has` the answer comes even if the versions are the same, which is needed when only their letters changed.
+    if (chosen().length) { host.postMessage({ type: 'compare', versions: chosen(), base: state.base, has: shown?.letters === state.slots.join() ? shown.id : undefined }); }
   }
-  /** A version and the one before it, which is on another row when branches run side by side. */
-  function pair(i) {
-    const before = place(versions[i].parents[0]), next = before < 0 ? i + 1 : before;
-    return next < versions.length ? [versions[next].hash, versions[i].hash] : [versions[i].hash];
-  }
-  /** One version next to the one before it, which is the base. */
-  const alone = i => { state.opening = false; choose(pair(i)); };
+  /** One version next to the one before it, which is the base. This starts the letters again. */
+  const alone = i => { state.opening = false; choose(picks.start(picks.pair(versions, i))); };
 
-  function toggle(hash) {
+  /** A click on a row only ever adds. On a chosen version it just makes that the active row. */
+  function include(hash) {
+    if (state.slots.includes(hash)) { drawVersions(); return; }
     state.opening = false;
-    if (state.picks.includes(hash)) { if (state.picks.length > 1) { choose(state.picks.filter(p => p !== hash), state.base); } return; }
-    if (state.picks.length === LETTERS.length) { note.textContent = 'Four versions is the most. Remove one first.'; return; }
+    const next = picks.add(state, hash);
+    if (!next) { note.textContent = 'Four versions is the most. Remove one first.'; drawVersions(); return; }
     note.textContent = '';
-    choose([...state.picks, hash], state.base);
+    choose(next);
+  }
+  /** The letter button and Space also remove. */
+  function toggle(hash) {
+    if (!state.slots.includes(hash)) { include(hash); return; }
+    state.opening = false;
+    if (chosen().length > 1) { note.textContent = ''; choose(picks.remove(state, hash)); }
   }
 
   /** Moves every chosen version one step, so the distance between them stays the same. */
   function move(by) {
-    const to = state.picks.map(hash => place(hash) + by);
-    if (!to.length || Math.min(...to) < 0 || Math.max(...to) >= versions.length) { return; }
-    active = Math.min(...to);
+    const next = picks.step(state, versions, by);
+    if (!next) { return; }
+    active = Math.min(...picks.chosen(next.slots).map(place));
     state.opening = false;
-    choose(to.map(i => versions[i].hash), versions[place(state.base) + by].hash);
+    choose(next);
     document.getElementById(`version-${active}`)?.scrollIntoView({ block: 'nearest' });
   }
 
-  function makeBase(hash) { if (state.picks.includes(hash) && hash !== state.base) { state.opening = false; state.base = hash; state.change = 0; save(); drawVersions(); compare(); } }
+  function makeBase(hash) { if (state.slots.includes(hash) && hash !== state.base) { state.opening = false; state.base = hash; state.change = 0; save(); drawVersions(); compare(); } }
 
   // --- Side by side ---
   const SIGNS = { missing: ['−', 'not in this version'], added: ['+', 'added'], changed: ['~', 'changed'] };
@@ -111,13 +115,13 @@
 
   function cell(row, k) {
     // The base is what the others are compared with, so none of its lines is marked.
-    const text = row.text[k], diff = row.diff[k], base = k === shown.at;
+    const text = row.text[k], diff = row.diff[k], base = k === shown.at, slot = shown.slots[k];
     const kind = text === null ? 'missing' : base ? '' : !diff ? 'same' : row.text[shown.at] === null ? 'added' : 'changed';
     const [sign, meaning] = SIGNS[kind] ?? [''];
-    return el('div', { class: `cell l${k} ${kind}` },
+    return el('div', { class: `cell l${slot} ${kind}` },
       el('span', { class: 'line', text: row.line[k] || '' }), el('span', { class: 'sign', text: sign, role: sign && 'img', 'aria-label': meaning }),
       el('span', { class: 'text' }, ...(text === null ? [] : marked(text, diff?.range))),
-      text === null && el('span', { class: 'none', 'aria-hidden': 'true', text: `not in ${LETTERS[k]}` }));
+      text === null && el('span', { class: 'none', 'aria-hidden': 'true', text: `not in ${LETTERS[slot]}` }));
   }
 
   function heading(hash, k) {
@@ -125,7 +129,7 @@
     const about = shown.problems ? '' : shown.absent[k] ? (base ? 'the base, without the file' : 'the file is not in this version') : base ? 'the base'
       : changed ? count(changed, 'line') + (changed === 1 ? ' differs' : ' differ') : shown.otherBytes[k] ? 'same text, but the bytes differ: an encoding difference'
         : shown.otherEnds[k] ? 'same lines, with different line endings' : 'same as the base';
-    return el('div', { class: `heading l${k}${base ? ' base' : ''}` }, badge(hash),
+    return el('div', { class: `heading l${shown.slots[k]}${base ? ' base' : ''}` }, badge(shown.slots[k], base),
       el('span', { class: 'words' }, el('span', { class: 'subject', text: `${nameOf(v)}${v.hash === NOW ? '' : ` ${v.subject}`}`, title: v.subject }),
         el('span', { class: 'soft', text: about, title: about })),
       !base && button(null, 'Make base', () => makeBase(hash)),
@@ -138,7 +142,7 @@
     const top = grid.scrollTop, out = [el('div', { class: 'line-up headings' }, ...picks.map(heading))];
     pieces = [];
     if (problems) {
-      out.push(...problems.flatMap((problem, k) => (problem ? [el('p', { class: 'warning problem', text: `${LETTERS[k]} can't be shown side by side: it ${problem}.` })] : [])));
+      out.push(...problems.flatMap((problem, k) => (problem ? [el('p', { class: 'warning problem', text: `${LETTERS[shown.slots[k]]} can't be shown side by side: it ${problem}.` })] : [])));
     } else {
       const folds = new Map(comparison.folds.filter(f => !unfolded.has(f.row)).map(f => [f.row, f])), starts = new Map(comparison.hunks.map((h, i) => [h.row, i]));
       let block = [];
@@ -178,7 +182,7 @@
 
   function drawMap() {
     map.node.hidden = !shown?.comparison || shown.versions.length < 2;
-    if (!map.node.hidden) { map.draw(shown.comparison.hunks, shown.versions.flatMap((_, k) => (k === shown.at ? [] : [k]))); }
+    if (!map.node.hidden) { map.draw(shown.comparison.hunks, shown.versions.flatMap((_, k) => (k === shown.at ? [] : [k])), shown.slots); }
   }
 
   function showPosition() {
@@ -202,7 +206,7 @@
     const node = e.target.closest('.version');
     if (!node) { return; }
     active = Number(node.id.slice('version-'.length));
-    if (e.ctrlKey || e.metaKey) { toggle(versions[active].hash); } else { alone(active); }
+    if (e.ctrlKey || e.metaKey) { toggle(versions[active].hash); } else { include(versions[active].hash); }
   });
   items.addEventListener('keydown', e => {
     const to = { ArrowDown: active + 1, ArrowUp: active - 1, Home: 0, End: versions.length - 1 }[e.key];
@@ -226,20 +230,21 @@
     if (data.type === 'versions') {
       const { hash } = versions[active] ?? {};
       versions = data.rows;
+      // Kept with the letters, so that the page can come back after the window is reloaded.
+      state.file = data.uri;
+      save();
       title.textContent = data.name;
       note.textContent = data.limit ? `The newest ${count(data.limit, 'version')}. Older ones are not shown.` : !data.commits ? 'Git has no history for this file yet.'
         : versions.length === 1 ? 'This is the only version, so there is nothing to compare it with.' : '';
       active = Math.max(0, place(hash));
       if (!versions.length) { return; }
-      // Without changes the file is the same as in the newest commit, so that takes the place of the top row.
-      const newest = versions[0].hash, wanted = state.picks.map(pick => (pick === NOW && place(NOW) < 0 ? newest : pick));
-      let kept = [...new Set(wanted)].filter(pick => place(pick) >= 0);
-      if (state.opening || !kept.length || (kept.length === 1 && state.picks.length > 1)) { state.opening = true; active = 0; kept = pair(0); }
-      if (kept.length === state.picks.length && kept.every(pick => state.picks.includes(pick))) { drawVersions(); compare(); } else { choose(kept, state.opening ? kept[0] : state.base); }
+      const next = picks.refresh(state, versions, state.opening);
+      if (next.fresh) { state.opening = true; active = 0; }
+      if (next.slots.join() === state.slots.join() && next.base === state.base) { drawVersions(); compare(); } else { choose(next); }
     }
-    if (data.type === 'comparison' && data.versions.join() === state.picks.join() && data.base === state.base) {
-      const first = !shown || shown.versions.join() !== data.versions.join() || shown.base !== data.base;
-      shown = { ...data, at: data.versions.indexOf(data.base) };
+    if (data.type === 'comparison' && data.versions.join() === chosen().join() && data.base === state.base) {
+      const letters = state.slots.join(), first = !shown || shown.versions.join() !== data.versions.join() || shown.base !== data.base || shown.letters !== letters;
+      shown = { ...data, at: data.versions.indexOf(data.base), slots: data.versions.map(version => state.slots.indexOf(version)), letters };
       state.change = Math.min(state.change, Math.max(0, (data.comparison?.hunks.length ?? 1) - 1));
       drawComparison();
       if (first) { grid.scrollTop = 0; show(state.change); }

@@ -44,7 +44,10 @@ function createSelecting(target, rows, rowOf) {
 
   /** Where the pointer is while the button is held down. */
   let held;
-  const ownText = node => node?.closest?.('.cell > .text')?.parentNode.classList.contains(`l${side()}`);
+  const ownText = node => {
+    const cell = node?.closest?.('.cell > .text')?.parentNode;
+    return Boolean(cell) && [...cell.parentNode.children].indexOf(cell) === side();
+  };
 
   const anchored = () => { const { anchorNode: node } = getSelection(); return Boolean(node) && ownText(node.nodeType === Node.TEXT_NODE ? node.parentNode : node); };
 

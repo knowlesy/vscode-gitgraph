@@ -30,7 +30,8 @@
   ],
   "main": "./out/extension.js",
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onWebviewPanel:ggraph.history"
   ],
   "extensionDependencies": [
     "vscode.git"
@@ -38,7 +39,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false,
-      "description": "Git reads each repository's own settings, which can name programs to run. Trust the folder to use blame, the graph and file history."
+      "description": "Git reads each repository's own settings, which can name programs to run. Trust the folder to use blame, the graph and file graph compare."
     },
     "virtualWorkspaces": {
       "supported": false,
@@ -55,7 +56,7 @@
       },
       {
         "command": "ggraph.showFileHistory",
-        "title": "Show File History Compare",
+        "title": "Show File Graph Compare",
         "category": "G Graph",
         "icon": "$(history)"
       },
@@ -74,6 +75,24 @@
       {
         "command": "ggraph.showFileGraph",
         "title": "Show File Graph",
+        "category": "G Graph",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "ggraph.menuFileCompare",
+        "title": "Show G Graph Compare",
+        "category": "G Graph",
+        "icon": "$(history)"
+      },
+      {
+        "command": "ggraph.menuFileGraph",
+        "title": "Show G Graph",
+        "category": "G Graph",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "ggraph.menuFolderGraph",
+        "title": "Show G Graph",
         "category": "G Graph",
         "icon": "$(git-merge)"
       },
@@ -448,34 +467,46 @@
       ],
       "editor/title/context": [
         {
-          "command": "ggraph.showFileHistory",
+          "command": "ggraph.menuFileCompare",
           "when": "resourceScheme == file && gitOpenRepositoryCount != 0",
           "group": "3_ggraph@1"
         },
         {
-          "command": "ggraph.showFileGraph",
+          "command": "ggraph.menuFileGraph",
           "when": "resourceScheme == file && gitOpenRepositoryCount != 0",
           "group": "3_ggraph@2"
         }
       ],
       "explorer/context": [
         {
-          "command": "ggraph.showFileHistory",
+          "command": "ggraph.menuFileCompare",
           "when": "resourceScheme == file && !explorerResourceIsFolder && gitOpenRepositoryCount != 0",
           "group": "3_compare@45"
         },
         {
-          "command": "ggraph.showFileGraph",
+          "command": "ggraph.menuFileGraph",
           "when": "resourceScheme == file && !explorerResourceIsFolder && gitOpenRepositoryCount != 0",
           "group": "3_compare@46"
         },
         {
-          "command": "ggraph.showFolderGraph",
+          "command": "ggraph.menuFolderGraph",
           "when": "resourceScheme == file && explorerResourceIsFolder && gitOpenRepositoryCount != 0",
           "group": "3_compare@46"
         }
       ],
       "commandPalette": [
+        {
+          "command": "ggraph.menuFileCompare",
+          "when": "false"
+        },
+        {
+          "command": "ggraph.menuFileGraph",
+          "when": "false"
+        },
+        {
+          "command": "ggraph.menuFolderGraph",
+          "when": "false"
+        },
         {
           "command": "ggraph.markForCompare",
           "when": "false"
@@ -532,8 +563,8 @@
             "default": {
               "author": true,
               "date": true,
-              "message": true,
-              "pullRequest": false
+              "message": false,
+              "pullRequest": true
             },
             "properties": {
               "author": {
@@ -548,12 +579,12 @@
               },
               "message": {
                 "type": "boolean",
-                "default": true,
+                "default": false,
                 "description": "The first line of the commit message"
               },
               "pullRequest": {
                 "type": "boolean",
-                "default": false,
+                "default": true,
                 "description": "The pull request number, if the message has one"
               }
             },
